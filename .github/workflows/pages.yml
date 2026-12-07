@@ -1,0 +1,47 @@
+name: 업데이트 및 배포
+
+on:
+  schedule:
+    - cron: "0 1 * * 0"   # 매주 일요일 10:00 KST (토요일 추첨 이후)
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 최신 당첨번호 가져오기
+        run: python3 scripts/update.py
+      - name: 변경사항 커밋
+        run: |
+          if [ -n "$(git status --porcelain data)" ]; then
+            git config user.name "lotto-bot"
+            git config user.email "lotto-bot@users.noreply.github.com"
+            git add data
+            git commit -m "data: 최신 당첨번호 업데이트"
+            git push
+          fi
+      - uses: actions/configure-pages@v5
+      - name: 배포 파일 준비
+        run: |
+          mkdir _site
+          cp -r index.html manifest.webmanifest sw.js icons data _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
