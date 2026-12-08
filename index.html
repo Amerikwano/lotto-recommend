@@ -36,16 +36,8 @@ button.p:disabled{opacity:.5}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
 .hbar span.b{background:#12b886;height:12px;border-radius:3px}
 .warn{font-size:12px;color:var(--mute);background:#fff8e6;border:1px solid #f3e2b0;border-radius:10px;padding:10px 12px}
-.map-wrap{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:8px;-webkit-overflow-scrolling:touch}
-table.map{border-collapse:separate;border-spacing:0;font-size:9px;text-align:center}
-table.map th,table.map td{min-width:24px;height:20px;padding:0;border-right:1px solid #eef0f5;border-bottom:1px solid #eef0f5;background:#fff}
-table.map td.h{color:#fff;font-weight:700}
-table.map thead th{position:sticky;top:0;background:#f1f3f9;color:var(--mute);z-index:2;font-weight:600;height:22px}
-table.map th.s0,table.map th.s1{position:sticky;background:#f1f3f9;z-index:3;font-weight:700;color:var(--ink)}
-table.map th.s0{left:0;min-width:34px}
-table.map th.s1{left:34px;min-width:34px;border-right:2px solid #c9cfdd}
-table.map tbody th.s0,table.map tbody th.s1{z-index:1}
-table.map thead th.s0,table.map thead th.s1{z-index:4}
+.map-wrap{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+#mapCv{display:block;touch-action:manipulation}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{padding:7px 12px;cursor:pointer}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
@@ -87,12 +79,13 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
 
 <div class="card">
   <h2>번호 출현표</h2>
-  <div class="small" style="margin-bottom:8px">가로는 회차(왼쪽이 오래된 회차, 오른쪽이 최신), 세로는 번호 1~45예요. 칸이 색칠돼 있으면 그 회차에 나온 번호이고, '횟수'는 보이는 범위에서 나온 횟수예요. 표는 좌우·상하로 밀어서 볼 수 있어요.</div>
+  <div class="small" style="margin-bottom:8px">가로는 회차(왼쪽이 오래된 회차, 오른쪽이 최신), 세로는 번호 1~45예요. 색칠된 칸이 그 회차에 나온 번호이고, '횟수'는 선택한 범위에서 나온 횟수예요. 버튼을 누르면 화면 폭에 맞춰 한눈에 보여줘요. 표를 터치하면 그 회차의 번호를 알려줘요.</div>
   <div class="seg" id="mapSeg">
     <button data-n="0">전체</button><button data-n="1000">1000회</button><button data-n="500">500회</button><button data-n="100">100회</button><button data-n="10">10회</button>
   </div>
   <div class="small" id="mapInfo" style="margin:8px 0"></div>
-  <div class="map-wrap" id="mapBox"></div>
+  <div class="map-wrap" id="mapBox"><canvas id="mapCv"></canvas></div>
+  <div class="small" id="mapPick" style="margin-top:8px;min-height:20px"></div>
 </div>
 
 <div class="card">
@@ -289,30 +282,84 @@ $('bt').onclick = async () => {
   b.disabled = false;
 };
 
-// ---------- 번호 출현표 ----------
-let mapN = 100;
+// ---------- 번호 출현표 (캔버스, 화면 폭에 맞춤) ----------
+let mapN = 100, mapSel = -1, mapGeo = null;
 function renderMap(){
   const n = mapN === 0 ? draws.length : Math.min(mapN, draws.length);
   const start = draws.length - n, cols = draws.slice(start);
   const sets = cols.map(d => new Set(d));
   const cnt = new Array(N+1).fill(0);
   cols.forEach(d => d.forEach(x => cnt[x]++));
-  const parts = ['<table class="map"><thead><tr><th class="s0">번호</th><th class="s1">횟수</th>'];
-  for (let i=0;i<n;i++) parts.push('<th>'+(start+i+1)+'</th>');
-  parts.push('</tr></thead><tbody>');
-  for (let x=1;x<=N;x++){
-    parts.push('<tr><th class="s0">'+x+'</th><th class="s1">'+cnt[x]+'</th>');
-    const bg = color(x);
-    for (let i=0;i<n;i++) parts.push(sets[i].has(x) ? '<td class="h" style="background:'+bg+'">'+x+'</td>' : '<td></td>');
-    parts.push('</tr>');
+
+  const box = $('mapBox'), W = Math.max(280, Math.floor(box.clientWidth) || 360);
+  const labW = 58, topH = 22, rowH = 15, H = topH + rowH*N + 2;
+  const dpr = window.devicePixelRatio || 1;
+  const cv = $('mapCv');
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  const g = cv.getContext('2d');
+  const cw = (W - labW) / n;                       // 회차 하나의 가로폭(css px)
+  mapGeo = {n, start, labW, cw, W};
+
+  // 칸 그리기 (장치 픽셀 단위)
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle = '#fff'; g.fillRect(0,0,cv.width,cv.height);
+  const gx = labW*dpr, cwD = cw*dpr;
+  const gap = cwD >= 6 ? 1 : 0;
+  for (let x=1; x<=N; x++){
+    const y0 = Math.round((topH+(x-1)*rowH)*dpr), y1 = Math.round((topH+x*rowH)*dpr);
+    if (x%2===0){ g.fillStyle = '#f6f7fb'; g.fillRect(Math.round(gx), y0, cv.width-Math.round(gx), y1-y0); }
+    g.fillStyle = color(x);
+    for (let i=0;i<n;i++){
+      if (!sets[i].has(x)) continue;
+      const x0 = Math.round(gx+i*cwD), x1 = Math.round(gx+(i+1)*cwD);
+      g.fillRect(x0, y0+1, Math.max(1, x1-x0-gap), Math.max(1, y1-y0-2));
+    }
   }
-  parts.push('</tbody></table>');
-  $('mapBox').innerHTML = parts.join('');
+  // 라벨·글자 (css px 단위)
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.fillStyle = '#f1f3f9'; g.fillRect(0,0,labW,H); g.fillRect(0,0,W,topH);
+  g.strokeStyle = '#c9cfdd'; g.beginPath(); g.moveTo(labW-.5,0); g.lineTo(labW-.5,H); g.stroke();
+  g.font = '700 10px sans-serif'; g.fillStyle = '#1d2433';
+  g.fillText('번호', 15, topH/2); g.fillText('횟수', 43, topH/2);
+  for (let x=1; x<=N; x++){
+    const cy = topH + (x-.5)*rowH;
+    g.fillStyle = '#1d2433'; g.font = '700 10px sans-serif'; g.fillText(x, 15, cy);
+    g.fillStyle = '#6b7488'; g.font = '10px sans-serif'; g.fillText(cnt[x], 43, cy);
+  }
+  if (cw >= 14){                                    // 칸이 충분히 넓으면 번호 표시
+    g.fillStyle = '#fff'; g.font = '700 9px sans-serif';
+    for (let x=1; x<=N; x++) for (let i=0;i<n;i++) if (sets[i].has(x)) g.fillText(x, labW+(i+.5)*cw, topH+(x-.5)*rowH);
+  }
+  // 위쪽 회차 눈금: 글자가 겹치지 않는 간격 선택
+  const steps = [1,2,5,10,20,25,50,100,200,250,500];
+  const step = steps.find(s => s*cw >= 30) || 500;
+  g.fillStyle = '#6b7488'; g.font = '9px sans-serif';
+  for (let i=0;i<n;i++){
+    const no = start+i+1;
+    if (n<=10 || no % step === 0)
+      g.fillText(no, Math.min(W-14, Math.max(labW+14, labW+(i+.5)*cw)), topH/2);
+  }
+  // 선택한 회차 표시
+  if (mapSel >= 0 && mapSel < n){
+    const sx = labW + mapSel*cw;
+    g.strokeStyle = '#e03131'; g.lineWidth = 1.5;
+    g.strokeRect(sx-.5, topH, Math.max(2, cw)+1, rowH*N);
+  }
   $('mapInfo').textContent = (start+1)+'회 ~ '+draws.length+'회 ('+n.toLocaleString()+'개 회차)';
   document.querySelectorAll('#mapSeg button').forEach(b => b.classList.toggle('on', +b.dataset.n === mapN));
-  const box = $('mapBox'); box.scrollLeft = box.scrollWidth;
+  $('mapPick').textContent = mapSel>=0 && mapSel<n ? (start+mapSel+1)+'회: '+cols[mapSel].join(', ') : '';
 }
-document.querySelectorAll('#mapSeg button').forEach(b => b.onclick = () => { mapN = +b.dataset.n; renderMap(); });
+document.querySelectorAll('#mapSeg button').forEach(b => b.onclick = () => { mapN = +b.dataset.n; mapSel = -1; renderMap(); });
+$('mapCv').addEventListener('click', e => {
+  if (!mapGeo) return;
+  const r = $('mapCv').getBoundingClientRect();
+  const i = Math.floor((e.clientX - r.left - mapGeo.labW) / mapGeo.cw);
+  mapSel = (i >= 0 && i < mapGeo.n) ? i : -1;
+  renderMap();
+});
+let mapRT; window.addEventListener('resize', () => { clearTimeout(mapRT); mapRT = setTimeout(renderMap, 150); });
 
 updateMeta(); refresh(); renderMap();
 
