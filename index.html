@@ -56,15 +56,15 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{padding:7px 12px;cursor:pointer}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
-#splash{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;transition:opacity .5s ease}
+#splash{--T:2.5s;position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;transition:opacity .5s ease}
 #splash.hide{opacity:0;pointer-events:none}
 #splash svg{width:250px;height:250px;overflow:visible}
 #splash .t{color:#e8ecf8;font-size:21px;font-weight:700;letter-spacing:.5px}
-#splash .glow{stroke-dasharray:19 400;stroke-dashoffset:24;animation:shine 1.5s linear 1 both}
+#splash .glow{stroke-dasharray:19 400;stroke-dashoffset:24;animation:shine calc(var(--T)*.6) linear 1 both}
 /* 1) 줄기를 따라 천천히 출발해 가속하며 원 위 지점까지 */
 @keyframes shine{0%{stroke-dashoffset:24;animation-timing-function:cubic-bezier(.55,0,.95,.5)}100%{stroke-dashoffset:-104}}
 /* 2) 도착한 지점에서 양쪽으로 갈라져 원 테두리를 따라 아래쪽에서 만나며 사라짐 */
-#splash .arc{stroke-dasharray:12 400;stroke-dashoffset:14;animation:arc 1.05s cubic-bezier(.2,.55,.45,1) 1.43s 1 both}
+#splash .arc{stroke-dasharray:12 400;stroke-dashoffset:14;animation:arc calc(var(--T)*.42) cubic-bezier(.2,.55,.45,1) calc(var(--T)*.572) 1 both}
 @keyframes arc{0%{stroke-dashoffset:14;opacity:1}72%{opacity:1}100%{stroke-dashoffset:-96;opacity:0}}
 @media (prefers-reduced-motion:reduce){#splash .glow,#splash .arc{animation:none;opacity:0}}
 </style>
@@ -461,10 +461,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); 
 updateMeta(); refresh(); renderMap();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
-// 시작 로딩 화면: 연출이 한 번 끝날 때까지(2.7초) 보여준 뒤 부드럽게 사라짐
+// 시작 로딩 화면: 빛 연출(--T)이 끝나는 순간에 맞춰 닫힘 (앱 준비가 더 늦으면 준비될 때까지 대기)
 (function(){
   const sp = document.getElementById('splash'), t0 = performance.now();
-  const done = () => { const w = Math.max(0, 2700 - (performance.now()-t0)); setTimeout(() => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 600); }, w); };
+  const done = () => { const T = parseFloat(getComputedStyle(sp).getPropertyValue('--T')) * 1000 || 2500;
+    const w = Math.max(0, T + 100 - (performance.now()-t0)); setTimeout(() => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 600); }, w); };
   if (document.readyState === 'complete') done(); else window.addEventListener('load', done);
 })();
 </script>
