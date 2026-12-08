@@ -58,7 +58,7 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 #splash{position:fixed;inset:0;z-index:100;background:#0d1a3d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;transition:opacity .5s ease}
 #splash.hide{opacity:0;pointer-events:none}
-#splash svg{width:230px;height:230px;overflow:visible}
+#splash svg{width:250px;height:250px;overflow:visible}
 #splash .t{color:#e8ecf8;font-size:21px;font-weight:700;letter-spacing:.5px}
 #splash .glow{stroke-dasharray:24 400;animation:shine 1.5s cubic-bezier(.45,.05,.4,1) infinite}
 @keyframes shine{from{stroke-dashoffset:24}to{stroke-dashoffset:-112}}
@@ -67,14 +67,16 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
 </head>
 <body>
 <div id="splash" aria-label="로딩 중">
-  <svg viewBox="-130 -130 260 260" aria-hidden="true">
+  <svg viewBox="-140 -140 280 280" aria-hidden="true">
     <defs>
       <linearGradient id="redg" gradientUnits="userSpaceOnUse" x1="0" y1="95" x2="0" y2="-95">
         <stop offset="0" stop-color="#ff8a8a"/><stop offset="1" stop-color="#f03e46"/>
       </linearGradient>
+      <radialGradient id="ball" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#26397a"/><stop offset="1" stop-color="#0d1a3d"/></radialGradient>
       <filter id="halo" filterUnits="userSpaceOnUse" x="-90" y="-150" width="180" height="300"><feGaussianBlur stdDeviation="7"/></filter>
     </defs>
-    <g transform="rotate(27.5)">
+    <circle r="125" fill="url(#ball)" stroke="#fff" stroke-width="6"/>
+    <g transform="scale(.82) rotate(27.5)">
       <path d="M0 95 L0 -95 L-36 -60" fill="none" stroke="url(#redg)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
       <path class="glow" pathLength="100" d="M0 95 L0 -95" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="30" stroke-linecap="round" filter="url(#halo)"/>
       <path class="glow" pathLength="100" d="M0 95 L0 -95" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
