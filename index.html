@@ -292,7 +292,7 @@ function renderMap(){
   cols.forEach(d => d.forEach(x => cnt[x]++));
 
   const box = $('mapBox'), W = Math.max(280, Math.floor(box.clientWidth) || 360);
-  const labW = 58, topH = 22, H = W;                 // 정사각형: 높이 = 폭
+  const labW = 58, topH = 22, H = Math.round(W*1.3);   // 세로 = 가로의 1.3배
   const rowH = (H - topH - 2) / N;
   const dpr = window.devicePixelRatio || 1;
   const cv = $('mapCv');
