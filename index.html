@@ -292,7 +292,8 @@ function renderMap(){
   cols.forEach(d => d.forEach(x => cnt[x]++));
 
   const box = $('mapBox'), W = Math.max(280, Math.floor(box.clientWidth) || 360);
-  const labW = 58, topH = 22, rowH = 15, H = topH + rowH*N + 2;
+  const labW = 58, topH = 22, H = W;                 // 정사각형: 높이 = 폭
+  const rowH = (H - topH - 2) / N;
   const dpr = window.devicePixelRatio || 1;
   const cv = $('mapCv');
   cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
@@ -323,12 +324,14 @@ function renderMap(){
   g.strokeStyle = '#c9cfdd'; g.beginPath(); g.moveTo(labW-.5,0); g.lineTo(labW-.5,H); g.stroke();
   g.font = '700 10px sans-serif'; g.fillStyle = '#1d2433';
   g.fillText('번호', 15, topH/2); g.fillText('횟수', 43, topH/2);
+  const dense = rowH < 11;                          // 줄이 좁으면 라벨을 5개 단위로만 표시
   for (let x=1; x<=N; x++){
+    if (dense && x !== 1 && x % 5 !== 0) continue;
     const cy = topH + (x-.5)*rowH;
     g.fillStyle = '#1d2433'; g.font = '700 10px sans-serif'; g.fillText(x, 15, cy);
     g.fillStyle = '#6b7488'; g.font = '10px sans-serif'; g.fillText(cnt[x], 43, cy);
   }
-  if (cw >= 14){                                    // 칸이 충분히 넓으면 번호 표시
+  if (cw >= 14 && rowH >= 9){                                    // 칸이 충분히 넓으면 번호 표시
     g.fillStyle = '#fff'; g.font = '700 9px sans-serif';
     for (let x=1; x<=N; x++) for (let i=0;i<n;i++) if (sets[i].has(x)) g.fillText(x, labW+(i+.5)*cw, topH+(x-.5)*rowH);
   }
