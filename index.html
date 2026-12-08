@@ -36,8 +36,23 @@ button.p:disabled{opacity:.5}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
 .hbar span.b{background:#12b886;height:12px;border-radius:3px}
 .warn{font-size:12px;color:var(--mute);background:#fff8e6;border:1px solid #f3e2b0;border-radius:10px;padding:10px 12px}
-.map-wrap{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
-#mapCv{display:block;touch-action:manipulation}
+.map-wrap{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:8px;-webkit-overflow-scrolling:touch}
+table.map{border-collapse:separate;border-spacing:0;font-size:9px;text-align:center}
+table.map th,table.map td{min-width:24px;height:20px;padding:0;border-right:1px solid #eef0f5;border-bottom:1px solid #eef0f5;background:#fff}
+table.map td.h{color:#fff;font-weight:700}
+table.map thead th{position:sticky;top:0;background:#f1f3f9;color:var(--mute);z-index:2;font-weight:600;height:22px}
+table.map th.s0,table.map th.s1{position:sticky;background:#f1f3f9;z-index:3;font-weight:700;color:var(--ink)}
+table.map th.s0{left:0;min-width:34px}
+table.map th.s1{left:34px;min-width:34px;border-right:2px solid #c9cfdd}
+table.map tbody th.s0,table.map tbody th.s1{z-index:1}
+table.map thead th.s0,table.map thead th.s1{z-index:4}
+.heat-wrap{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+#pCv{display:block;touch-action:manipulation}
+.pop{position:fixed;inset:0;background:rgba(15,20,35,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:12px}
+.pop.on{display:flex}
+.pop-card{background:#fff;border-radius:14px;padding:14px;width:100%;max-width:560px;max-height:96vh;overflow:auto}
+.pop-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.pop-head h2{margin:0}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{padding:7px 12px;cursor:pointer}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
@@ -79,13 +94,13 @@ button.p:disabled{opacity:.5}
 
 <div class="card">
   <h2>번호 출현표</h2>
-  <div class="small" style="margin-bottom:8px">가로는 회차(왼쪽이 오래된 회차, 오른쪽이 최신), 세로는 번호 1~45예요. 색칠된 칸이 그 회차에 나온 번호이고, '횟수'는 선택한 범위에서 나온 횟수예요. 버튼을 누르면 화면 폭에 맞춰 한눈에 보여줘요. 표를 터치하면 그 회차의 번호를 알려줘요.</div>
+  <div class="small" style="margin-bottom:8px">가로는 회차(왼쪽이 오래된 회차, 오른쪽이 최신), 세로는 번호 1~45예요. 칸이 색칠돼 있으면 그 회차에 나온 번호이고, '횟수'는 보이는 범위에서 나온 횟수예요. 표는 좌우·상하로 밀어서 볼 수 있어요.</div>
   <div class="seg" id="mapSeg">
     <button data-n="0">전체</button><button data-n="1000">1000회</button><button data-n="500">500회</button><button data-n="100">100회</button><button data-n="10">10회</button>
+    <button id="heatOpen" style="margin-left:auto;border-color:var(--acc);color:var(--acc);font-weight:600">🔍 전체보기</button>
   </div>
   <div class="small" id="mapInfo" style="margin:8px 0"></div>
-  <div class="map-wrap" id="mapBox"><canvas id="mapCv"></canvas></div>
-  <div class="small" id="mapPick" style="margin-top:8px;min-height:20px"></div>
+  <div class="map-wrap" id="mapBox"></div>
 </div>
 
 <div class="card">
@@ -103,6 +118,18 @@ button.p:disabled{opacity:.5}
 
 <div class="warn">⚠️ 로또는 매 회차 독립적인 무작위 추첨이라, 과거 통계로 당첨 확률이 높아지지는 않아요. 어떤 조합이든 당첨 확률은 1/8,145,060 으로 같습니다. 재미·참고용으로만 쓰세요.</div>
 </main>
+
+<div class="pop" id="pop">
+  <div class="pop-card">
+    <div class="pop-head"><h2>번호 출현표 전체보기</h2><button id="popClose">닫기 ✕</button></div>
+    <div class="seg" id="pSeg">
+      <button data-n="0">전체</button><button data-n="1000">1000회</button><button data-n="500">500회</button><button data-n="100">100회</button><button data-n="10">10회</button>
+    </div>
+    <div class="small" id="pInfo" style="margin:8px 0"></div>
+    <div class="heat-wrap" id="pBox"><canvas id="pCv"></canvas></div>
+    <div class="small" id="pPick" style="margin-top:8px;min-height:20px">표를 터치하면 그 회차의 번호가 나와요.</div>
+  </div>
+</div>
 
 <script src="data/draws.js"></script>
 <script>
@@ -282,25 +309,50 @@ $('bt').onclick = async () => {
   b.disabled = false;
 };
 
-// ---------- 번호 출현표 (캔버스, 화면 폭에 맞춤) ----------
-let mapN = 100, mapSel = -1, mapGeo = null;
+// ---------- 번호 출현표 ----------
+let mapN = 100;
 function renderMap(){
   const n = mapN === 0 ? draws.length : Math.min(mapN, draws.length);
   const start = draws.length - n, cols = draws.slice(start);
   const sets = cols.map(d => new Set(d));
   const cnt = new Array(N+1).fill(0);
   cols.forEach(d => d.forEach(x => cnt[x]++));
+  const parts = ['<table class="map"><thead><tr><th class="s0">번호</th><th class="s1">횟수</th>'];
+  for (let i=0;i<n;i++) parts.push('<th>'+(start+i+1)+'</th>');
+  parts.push('</tr></thead><tbody>');
+  for (let x=1;x<=N;x++){
+    parts.push('<tr><th class="s0">'+x+'</th><th class="s1">'+cnt[x]+'</th>');
+    const bg = color(x);
+    for (let i=0;i<n;i++) parts.push(sets[i].has(x) ? '<td class="h" style="background:'+bg+'">'+x+'</td>' : '<td></td>');
+    parts.push('</tr>');
+  }
+  parts.push('</tbody></table>');
+  $('mapBox').innerHTML = parts.join('');
+  $('mapInfo').textContent = (start+1)+'회 ~ '+draws.length+'회 ('+n.toLocaleString()+'개 회차)';
+  document.querySelectorAll('#mapSeg button').forEach(b => b.classList.toggle('on', +b.dataset.n === mapN));
+  const box = $('mapBox'); box.scrollLeft = box.scrollWidth;
+}
+document.querySelectorAll('#mapSeg button').forEach(b => b.onclick = () => { mapN = +b.dataset.n; renderMap(); });
 
-  const box = $('mapBox'), W = Math.max(280, Math.floor(box.clientWidth) || 360);
+// ---------- 전체보기 팝업 (캔버스, 화면 폭에 맞춤) ----------
+let popN = 100, popSel = -1, popGeo = null;
+function renderHeat(){
+  const n = popN === 0 ? draws.length : Math.min(popN, draws.length);
+  const start = draws.length - n, cols = draws.slice(start);
+  const sets = cols.map(d => new Set(d));
+  const cnt = new Array(N+1).fill(0);
+  cols.forEach(d => d.forEach(x => cnt[x]++));
+
+  const box = $('pBox'), W = Math.max(280, Math.floor(box.clientWidth) || 360);
   const labW = 58, topH = 22, H = W;                 // 정사각형: 높이 = 폭
   const rowH = (H - topH - 2) / N;
   const dpr = window.devicePixelRatio || 1;
-  const cv = $('mapCv');
+  const cv = $('pCv');
   cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
   cv.style.width = W+'px'; cv.style.height = H+'px';
   const g = cv.getContext('2d');
   const cw = (W - labW) / n;                       // 회차 하나의 가로폭(css px)
-  mapGeo = {n, start, labW, cw, W};
+  popGeo = {n, start, labW, cw, W};
 
   // 칸 그리기 (장치 픽셀 단위)
   g.setTransform(1,0,0,1,0,0);
@@ -345,24 +397,30 @@ function renderMap(){
       g.fillText(no, Math.min(W-14, Math.max(labW+14, labW+(i+.5)*cw)), topH/2);
   }
   // 선택한 회차 표시
-  if (mapSel >= 0 && mapSel < n){
-    const sx = labW + mapSel*cw;
+  if (popSel >= 0 && popSel < n){
+    const sx = labW + popSel*cw;
     g.strokeStyle = '#e03131'; g.lineWidth = 1.5;
     g.strokeRect(sx-.5, topH, Math.max(2, cw)+1, rowH*N);
   }
-  $('mapInfo').textContent = (start+1)+'회 ~ '+draws.length+'회 ('+n.toLocaleString()+'개 회차)';
-  document.querySelectorAll('#mapSeg button').forEach(b => b.classList.toggle('on', +b.dataset.n === mapN));
-  $('mapPick').textContent = mapSel>=0 && mapSel<n ? (start+mapSel+1)+'회: '+cols[mapSel].join(', ') : '';
+  $('pInfo').textContent = (start+1)+'회 ~ '+draws.length+'회 ('+n.toLocaleString()+'개 회차)';
+  document.querySelectorAll('#pSeg button').forEach(b => b.classList.toggle('on', +b.dataset.n === popN));
+  $('pPick').textContent = popSel>=0 && popSel<n ? (start+popSel+1)+'회: '+cols[popSel].join(', ') : '';
 }
-document.querySelectorAll('#mapSeg button').forEach(b => b.onclick = () => { mapN = +b.dataset.n; mapSel = -1; renderMap(); });
-$('mapCv').addEventListener('click', e => {
-  if (!mapGeo) return;
-  const r = $('mapCv').getBoundingClientRect();
-  const i = Math.floor((e.clientX - r.left - mapGeo.labW) / mapGeo.cw);
-  mapSel = (i >= 0 && i < mapGeo.n) ? i : -1;
-  renderMap();
+document.querySelectorAll('#pSeg button').forEach(b => b.onclick = () => { popN = +b.dataset.n; popSel = -1; renderHeat(); });
+$('pCv').addEventListener('click', e => {
+  if (!popGeo) return;
+  const r = $('pCv').getBoundingClientRect();
+  const i = Math.floor((e.clientX - r.left - popGeo.labW) / popGeo.cw);
+  popSel = (i >= 0 && i < popGeo.n) ? i : -1;
+  renderHeat();
 });
-let mapRT; window.addEventListener('resize', () => { clearTimeout(mapRT); mapRT = setTimeout(renderMap, 150); });
+let popRT; window.addEventListener('resize', () => { clearTimeout(popRT); popRT = setTimeout(() => { if ($('pop').classList.contains('on')) renderHeat(); }, 150); });
+
+$('heatOpen').onclick = () => { popN = mapN; popSel = -1; $('pop').classList.add('on'); document.body.style.overflow='hidden'; renderHeat(); };
+function closePop(){ $('pop').classList.remove('on'); document.body.style.overflow=''; }
+$('popClose').onclick = closePop;
+$('pop').addEventListener('click', e => { if (e.target === $('pop')) closePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 
 updateMeta(); refresh(); renderMap();
 
