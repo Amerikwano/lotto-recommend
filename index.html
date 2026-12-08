@@ -60,10 +60,13 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
 #splash.hide{opacity:0;pointer-events:none}
 #splash svg{width:250px;height:250px;overflow:visible}
 #splash .t{color:#e8ecf8;font-size:21px;font-weight:700;letter-spacing:.5px}
-#splash .glow{stroke-dasharray:24 400;stroke-dashoffset:30;animation:shine 1.9s linear infinite}
-/* 천천히 출발 → 갈수록 가속 → 끝을 지나면 사라진 채 대기 후 처음 위치(안 보임)로 복귀 */
-@keyframes shine{0%{stroke-dashoffset:30;animation-timing-function:cubic-bezier(.55,0,.95,.5)}78%{stroke-dashoffset:-104}100%{stroke-dashoffset:-104}}
-@media (prefers-reduced-motion:reduce){#splash .glow{animation:none;stroke-dashoffset:-45}}
+#splash .glow{stroke-dasharray:19 400;stroke-dashoffset:24;animation:shine 1.5s linear 1 both}
+/* 1) 줄기를 따라 천천히 출발해 가속하며 원 위 지점까지 */
+@keyframes shine{0%{stroke-dashoffset:24;animation-timing-function:cubic-bezier(.55,0,.95,.5)}100%{stroke-dashoffset:-104}}
+/* 2) 도착한 지점에서 양쪽으로 갈라져 원 테두리를 따라 아래쪽에서 만나며 사라짐 */
+#splash .arc{stroke-dasharray:12 400;stroke-dashoffset:14;animation:arc 1.05s cubic-bezier(.2,.55,.45,1) 1.43s 1 both}
+@keyframes arc{0%{stroke-dashoffset:14;opacity:1}72%{opacity:1}100%{stroke-dashoffset:-96;opacity:0}}
+@media (prefers-reduced-motion:reduce){#splash .glow,#splash .arc{animation:none;opacity:0}}
 </style>
 </head>
 <body>
@@ -74,13 +77,20 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
         <stop offset="0" stop-color="#ff8a8a"/><stop offset="1" stop-color="#f03e46"/>
       </linearGradient>
       <radialGradient id="ball" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#202020"/><stop offset="1" stop-color="#000"/></radialGradient>
-      <filter id="halo" filterUnits="userSpaceOnUse" x="-90" y="-150" width="180" height="300"><feGaussianBlur stdDeviation="7"/></filter>
+      <filter id="halo" filterUnits="userSpaceOnUse" x="-160" y="-200" width="320" height="400"><feGaussianBlur stdDeviation="7"/></filter>
     </defs>
     <circle r="125" fill="url(#ball)" stroke="#fff" stroke-width="6"/>
     <g transform="scale(.82) rotate(27.5)">
       <path d="M0 95 L0 -95 L-36 -60" fill="none" stroke="url(#redg)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
-      <path class="glow" pathLength="100" d="M0 95 L0 -95" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="30" stroke-linecap="round" filter="url(#halo)"/>
-      <path class="glow" pathLength="100" d="M0 95 L0 -95" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+      <path class="glow" pathLength="100" d="M0 95 L0 -152" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="30" stroke-linecap="round" filter="url(#halo)"/>
+      <path class="glow" pathLength="100" d="M0 95 L0 -152" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+    </g>
+    <!-- 1이 가리키는 원 위 지점(57.7,-110.9)에서 양쪽으로 갈라져 흐르는 빛 -->
+    <g fill="none" stroke-linecap="round">
+      <path class="arc" pathLength="100" d="M57.72 -110.88 A125 125 0 0 1 -57.72 110.88" stroke="#fff" stroke-opacity=".8" stroke-width="22" filter="url(#halo)"/>
+      <path class="arc" pathLength="100" d="M57.72 -110.88 A125 125 0 0 0 -57.72 110.88" stroke="#fff" stroke-opacity=".8" stroke-width="22" filter="url(#halo)"/>
+      <path class="arc" pathLength="100" d="M57.72 -110.88 A125 125 0 0 1 -57.72 110.88" stroke="#fff" stroke-width="11"/>
+      <path class="arc" pathLength="100" d="M57.72 -110.88 A125 125 0 0 0 -57.72 110.88" stroke="#fff" stroke-width="11"/>
     </g>
   </svg>
   <div class="t">로또 추천</div>
@@ -451,10 +461,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); 
 updateMeta(); refresh(); renderMap();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
-// 시작 로딩 화면: 최소 1.6초 보여준 뒤 부드럽게 사라짐
+// 시작 로딩 화면: 연출이 한 번 끝날 때까지(2.7초) 보여준 뒤 부드럽게 사라짐
 (function(){
   const sp = document.getElementById('splash'), t0 = performance.now();
-  const done = () => { const w = Math.max(0, 1600 - (performance.now()-t0)); setTimeout(() => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 600); }, w); };
+  const done = () => { const w = Math.max(0, 2700 - (performance.now()-t0)); setTimeout(() => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 600); }, w); };
   if (document.readyState === 'complete') done(); else window.addEventListener('load', done);
 })();
 </script>
