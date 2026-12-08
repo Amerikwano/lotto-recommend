@@ -60,8 +60,9 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
 #splash.hide{opacity:0;pointer-events:none}
 #splash svg{width:250px;height:250px;overflow:visible}
 #splash .t{color:#e8ecf8;font-size:21px;font-weight:700;letter-spacing:.5px}
-#splash .glow{stroke-dasharray:24 400;animation:shine 1.5s cubic-bezier(.45,.05,.4,1) infinite}
-@keyframes shine{from{stroke-dashoffset:24}to{stroke-dashoffset:-112}}
+#splash .glow{stroke-dasharray:24 400;stroke-dashoffset:30;animation:shine 1.9s linear infinite}
+/* 천천히 출발 → 갈수록 가속 → 끝을 지나면 사라진 채 대기 후 처음 위치(안 보임)로 복귀 */
+@keyframes shine{0%{stroke-dashoffset:30;animation-timing-function:cubic-bezier(.55,0,.95,.5)}78%{stroke-dashoffset:-104}100%{stroke-dashoffset:-104}}
 @media (prefers-reduced-motion:reduce){#splash .glow{animation:none;stroke-dashoffset:-45}}
 </style>
 </head>
