@@ -109,6 +109,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 .res.win{background:var(--winbg);color:#e67700}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{padding:7px 12px;cursor:pointer}
+#mapSeg button{padding:8px 0;font-size:14px;white-space:nowrap}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 #splash{--T:2s;position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;transition:opacity .5s ease}
 #splash.hide{opacity:0;pointer-events:none}
@@ -203,10 +204,10 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 <div class="card">
   <h2>번호 출현표</h2>
   <div class="small" style="margin-bottom:8px">가로는 회차(왼쪽이 오래된 회차, 오른쪽이 최신), 세로는 번호 1~45예요. 칸이 색칠돼 있으면 그 회차에 나온 번호이고, '횟수'는 보이는 범위에서 나온 횟수예요. 표는 좌우·상하로 밀어서 볼 수 있어요.</div>
-  <div class="seg" id="mapSeg">
+  <div class="seg" id="mapSeg" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">
     <button data-n="0">전체</button><button data-n="1000">1000회</button><button data-n="500">500회</button><button data-n="100">100회</button><button data-n="10">10회</button>
-    <button id="heatOpen" style="margin-left:auto;border-color:var(--acc);color:var(--acc);font-weight:600">전체보기</button>
   </div>
+  <div class="row" style="margin-top:8px"><button id="heatOpen" style="width:100%;border-color:var(--acc);color:var(--acc);font-weight:600">전체보기</button></div>
   <div class="small" id="mapInfo" style="margin:8px 0"></div>
   <div class="map-wrap" id="mapBox"></div>
 </div>
