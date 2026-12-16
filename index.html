@@ -179,16 +179,20 @@ table.st th:first-child,table.st td:first-child{text-align:left}
   <div id="btOut"></div>
 </div>
 
-<div class="card" id="recCard" style="display:none">
+<div class="card" id="recCard">
   <h2 id="recTitle">다음 회차 추천 (상위 N개 조합에서 뽑기)</h2>
   <div class="row" style="margin-bottom:8px">
-    <label class="small">상위 N개 기준
-      <select id="recN"></select>
+    <label class="small">상위 N개 (직접 입력)
+      <input type="number" id="recNum" inputmode="numeric" min="5" max="8145060" step="1" value="1000000" style="font:inherit;width:140px;padding:9px 10px;border:1px solid var(--line);border-radius:10px">
+    </label>
+    <label class="small">백테스트 기준값
+      <select id="recN"><option value="custom">백테스트 후 선택 가능</option></select>
     </label>
   </div>
+  <div class="small" style="margin-bottom:6px">전체 조합은 8,145,060개예요. 작을수록 모델 점수가 높은 조합만, 클수록 무작위에 가까워져요.</div>
   <div class="small" style="margin-bottom:6px" id="recDesc"></div>
-  <div id="recOut"></div>
-  <div class="row" style="margin-top:8px"><button class="p" id="recAgain">같은 범위에서 다시 뽑기</button></div>
+  <div id="recOut"><div class="small">N을 입력하고 '이 범위에서 뽑기'를 눌러요.</div></div>
+  <div class="row" style="margin-top:8px"><button class="p" id="recAgain">이 범위에서 뽑기</button></div>
 </div>
 
 <div class="warn">⚠️ 로또는 매 회차 독립적인 무작위 추첨이라, 과거 통계로 당첨 확률이 높아지지는 않아요. 어떤 조합이든 당첨 확률은 1/8,145,060 으로 같습니다. 재미·참고용으로만 쓰세요.</div>
@@ -487,16 +491,26 @@ function renderRec(r, st, N){
     return `<div class="set"><span class="lab">${'ABCDE'[i]}</span>`+
       x.c.map(n=>`<span class="ball" style="background:${color(n)}">${n}</span>`).join('')+
       `<div class="gaps">모델 순위 ${fmtN(x.rank)}번째 (상위 ${(x.rank/TOTAL*100).toFixed(1)}%) · 시작 ${g[0]} 차이값 ${g.slice(1).map(v=>'+'+v).join(' ')}</div></div>`;
-  }).join('');
+  }).join('') + (r.sets.length < 5 ? `<div class="small" style="margin-top:6px">⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 위의 '세트 간 겹침'을 늘려보세요.</div>` : '');
+}
+function readN(){
+  let n = Math.round(+$('recNum').value);
+  if (!isFinite(n) || n < 5) n = 5;
+  if (n > TOTAL) n = TOTAL;
+  $('recNum').value = n;
+  return n;
 }
 function runRec(){
-  if (!recState) return;
-  const N = +$('recN').value;
-  renderRec(makeRecommendation(N, +$('ov').value), recState, N);
+  const N = readN();
+  const b = $('recAgain'); b.disabled = true; b.textContent = '계산 중…';
+  setTimeout(() => {
+    renderRec(makeRecommendation(N, +$('ov').value), recState, N);
+    b.disabled = false; b.textContent = '이 범위에서 뽑기';
+  }, 20);
 }
 
 $('bt').onclick = async () => {
-  const b = $('bt'); b.disabled = true; $('btStop').style.display = ''; $('btOut').innerHTML = ''; $('recCard').style.display = 'none';
+  const b = $('bt'); b.disabled = true; $('btStop').style.display = ''; $('btOut').innerHTML = '';
   const sel = +$('btn').value, n = Math.min(sel || draws.length, draws.length - 50);
   const t0 = performance.now();
   await runRankBacktest(n, (i,tt,ms)=>{ const eta = ms/i*(tt-i)/1000; $('btProg').textContent = `계산 중… ${i}/${tt}회차 (남은 시간 약 ${Math.ceil(eta)}초)`; });
@@ -507,14 +521,18 @@ $('bt').onclick = async () => {
     const st = btStats(btRows); renderBt(st, secs);
     $('btProg').textContent += ' · 추천 계산 중…'; await tick();
     recState = st;
-    $('recN').innerHTML = recOptions(st).map((o,i)=>`<option value="${o.n}"${i===0?' selected':''}>${o.label}</option>`).join('');
+    const opts = recOptions(st);
+    $('recN').innerHTML = opts.map((o,i)=>`<option value="${o.n}"${i===0?' selected':''}>${o.label}</option>`).join('') + '<option value="custom">직접 입력한 값</option>';
+    $('recNum').value = opts[0].n;
     runRec();
     $('btProg').textContent = $('btProg').textContent.replace(' · 추천 계산 중…','');
   }
 };
 $('btStop').onclick = () => { btStop = true; };
 $('recAgain').onclick = runRec;
-$('recN').onchange = runRec;
+$('recN').onchange = () => { if ($('recN').value !== 'custom'){ $('recNum').value = $('recN').value; runRec(); } };
+$('recNum').addEventListener('input', () => { const s = $('recN'); if ([...s.options].some(o => o.value==='custom')) s.value = 'custom'; });
+$('recNum').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('recNum').blur(); runRec(); } });
 
 // ---------- 번호 출현표 ----------
 let mapN = 100;
