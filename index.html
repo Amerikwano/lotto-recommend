@@ -180,10 +180,15 @@ table.st th:first-child,table.st td:first-child{text-align:left}
 </div>
 
 <div class="card" id="recCard" style="display:none">
-  <h2 id="recTitle">다음 회차 추천 (순위 통계 기반)</h2>
+  <h2 id="recTitle">다음 회차 추천 (상위 N개 조합에서 뽑기)</h2>
+  <div class="row" style="margin-bottom:8px">
+    <label class="small">상위 N개 기준
+      <select id="recN"></select>
+    </label>
+  </div>
   <div class="small" style="margin-bottom:6px" id="recDesc"></div>
   <div id="recOut"></div>
-  <div class="row" style="margin-top:8px"><button class="p" id="recAgain">같은 구간에서 다시 뽑기</button></div>
+  <div class="row" style="margin-top:8px"><button class="p" id="recAgain">같은 범위에서 다시 뽑기</button></div>
 </div>
 
 <div class="warn">⚠️ 로또는 매 회차 독립적인 무작위 추첨이라, 과거 통계로 당첨 확률이 높아지지는 않아요. 어떤 조합이든 당첨 확률은 1/8,145,060 으로 같습니다. 재미·참고용으로만 쓰세요.</div>
@@ -443,40 +448,51 @@ function renderBt(st, secs){
   $('btOut').innerHTML = h;
 }
 
-// 맞춘 순위 분포의 대표 지점(10·30·50·70·90%) 근처에서 조합을 하나씩 뽑는다
-const REC_PTS = [0.1, 0.3, 0.5, 0.7, 0.9];
+// 모델 점수 상위 N개 조합(풀)에서만 균등하게 무작위로 5세트 뽑기
 let recState = null;
-function makeRecommendation(st){
+function makeRecommendation(N, maxOv){
   const m = buildModel(draws);               // 모든 회차로 학습 → 다음 회차용
-  const centers = REC_PTS.map(p => st.q(p)/TOTAL), half = 0.005;
-  const NB = 12000, OFF = 120, SC = 100;
+  const NB = 120000, OFF = 120, SC = 1000;   // 점수를 0.001 단위로 나눠 N번째 점수 경계를 찾음
+  const bin = s => { const b = Math.floor((s+OFF)*SC); return b<0 ? 0 : b>=NB ? NB-1 : b; };
   const hist = new Uint32Array(NB);
-  enumerate(m, s => { let b = Math.floor((s+OFF)*SC); if (b<0) b=0; else if (b>=NB) b=NB-1; hist[b]++; });
-  const bandOf = new Int8Array(NB).fill(-1);
-  let cum = 0;
-  for (let b=NB-1; b>=0; b--){
-    const mid = cum + hist[b]/2; cum += hist[b];
-    centers.forEach((c,k) => { if (mid >= (c-half)*TOTAL && mid <= (c+half)*TOTAL) bandOf[b] = k; });
-  }
-  const cnt = new Array(centers.length).fill(0), pick = centers.map(()=>null);
+  enumerate(m, s => { hist[bin(s)]++; });
+  let cum = 0, tb = NB-1;
+  for (let b=NB-1; b>=0; b--){ cum += hist[b]; if (cum >= N){ tb = b; break; } }
+  const poolSize = cum;
+  // 풀 안의 조합을 균등하게 200개 표본추출(저수지 추출)
+  const R = 200, res = []; let seen = 0;
   enumerate(m, (s,a,b,c,d,e,f) => {
-    let bi = Math.floor((s+OFF)*SC); if (bi<0) bi=0; else if (bi>=NB) bi=NB-1;
-    const k = bandOf[bi]; if (k < 0) return;
-    cnt[k]++; if (Math.random()*cnt[k] < 1) pick[k] = [a,b,c,d,e,f];
+    if (bin(s) < tb) return;
+    seen++;
+    if (res.length < R) res.push([a,b,c,d,e,f]);
+    else { const j = Math.floor(Math.random()*seen); if (j < R) res[j] = [a,b,c,d,e,f]; }
   });
-  return pick.map((c,k) => c && ({c, target: centers[k], rank: rankOf(m, scoreOf(m,c))}));
+  for (let i=res.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [res[i],res[j]]=[res[j],res[i]]; }
+  const sets = [];
+  for (const c of res){
+    if (sets.every(x => x.filter(v=>c.includes(v)).length <= maxOv)){ sets.push(c); if (sets.length===5) break; }
+  }
+  return {poolSize, sets: sets.map(c => ({c, rank: rankOf(m, scoreOf(m,c))}))};
 }
-function renderRec(sets, st){
+function recOptions(st){
+  return [[.5,'맞춘 순위 중앙값 (과거 당첨의 50%가 이 안)'],[.75,'과거 당첨의 75%가 들어온 순위'],[.9,'과거 당첨의 90%가 들어온 순위'],[.25,'과거 당첨의 25%가 들어온 순위']]
+    .map(([p,l]) => ({n: Math.max(1000, st.q(p)), label: `${l} · ${fmtN(st.q(p))}위 이내`}));
+}
+function renderRec(r, st, N){
   $('recCard').style.display = '';
-  $('recTitle').textContent = `제${draws.length+1}회 추천 (순위 통계 기반)`;
-  $('recDesc').innerHTML = `백테스트에서 실제 당첨 조합이 모델 순위의 <b>10·30·50·70·90% 지점</b>(${REC_PTS.map(p=>fmtN(st.q(p))+'위').join(' · ')})에 놓였어요. 그 순위대와 같은 구간에서 한 조합씩 뽑았어요. 상위권만 고르면 오히려 과거 당첨 위치와 어긋나기 때문이에요.`;
-  $('recOut').innerHTML = sets.map((r,i)=>{
-    if (!r) return '';
-    const g = r.c.map((x,j)=>x-(j?r.c[j-1]:0));
+  $('recTitle').textContent = `제${draws.length+1}회 추천 (상위 ${fmtN(N)}개에서 뽑기)`;
+  $('recDesc').innerHTML = `모델 점수가 높은 <b>상위 ${fmtN(N)}개</b>(전체의 ${(N/TOTAL*100).toFixed(1)}%) 조합 중에서 무작위로 5세트를 뽑았어요. 백테스트에서 실제 당첨 조합은 평균적으로 전체에 고르게 흩어져 있었기 때문에, N이 클수록 그냥 무작위에 가까워져요.`;
+  $('recOut').innerHTML = r.sets.map((x,i)=>{
+    const g = x.c.map((v,j)=>v-(j?x.c[j-1]:0));
     return `<div class="set"><span class="lab">${'ABCDE'[i]}</span>`+
-      r.c.map(n=>`<span class="ball" style="background:${color(n)}">${n}</span>`).join('')+
-      `<div class="gaps">모델 순위 ${fmtN(r.rank)}번째 (상위 ${(r.rank/TOTAL*100).toFixed(1)}%) · 목표 ${(r.target*100).toFixed(1)}% 구간 · 시작 ${g[0]} 차이값 ${g.slice(1).map(x=>'+'+x).join(' ')}</div></div>`;
+      x.c.map(n=>`<span class="ball" style="background:${color(n)}">${n}</span>`).join('')+
+      `<div class="gaps">모델 순위 ${fmtN(x.rank)}번째 (상위 ${(x.rank/TOTAL*100).toFixed(1)}%) · 시작 ${g[0]} 차이값 ${g.slice(1).map(v=>'+'+v).join(' ')}</div></div>`;
   }).join('');
+}
+function runRec(){
+  if (!recState) return;
+  const N = +$('recN').value;
+  renderRec(makeRecommendation(N, +$('ov').value), recState, N);
 }
 
 $('bt').onclick = async () => {
@@ -490,12 +506,15 @@ $('bt').onclick = async () => {
   if (btRows.length >= 5){
     const st = btStats(btRows); renderBt(st, secs);
     $('btProg').textContent += ' · 추천 계산 중…'; await tick();
-    recState = st; renderRec(makeRecommendation(st), st);
+    recState = st;
+    $('recN').innerHTML = recOptions(st).map((o,i)=>`<option value="${o.n}"${i===0?' selected':''}>${o.label}</option>`).join('');
+    runRec();
     $('btProg').textContent = $('btProg').textContent.replace(' · 추천 계산 중…','');
   }
 };
 $('btStop').onclick = () => { btStop = true; };
-$('recAgain').onclick = () => { if (recState) renderRec(makeRecommendation(recState), recState); };
+$('recAgain').onclick = runRec;
+$('recN').onchange = runRec;
 
 // ---------- 번호 출현표 ----------
 let mapN = 100;
