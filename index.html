@@ -113,34 +113,43 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 .seg button{padding:7px 12px;cursor:pointer}
 #mapSeg button{padding:8px 0;font-size:14px;white-space:nowrap}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
-#splash{--T:2s;position:fixed;inset:0;z-index:100;background:#fef8dd;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;transition:opacity .5s ease}
+#splash{--T:2s;position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;transition:opacity .5s ease}
 #splash.hide{opacity:0;pointer-events:none}
-#splash .ic{position:relative;width:250px;height:250px;border-radius:22%;box-shadow:0 10px 30px rgba(140,110,20,.25)}
-#splash .ic img,#splash .ic svg{position:absolute;inset:0;width:100%;height:100%;border-radius:22%}
-#splash .ic svg{overflow:visible}
-#splash .t{color:#5b7a1e;font-size:21px;font-weight:800;letter-spacing:.5px}
-/* 공 테두리를 따라 빛이 한 바퀴 */
-#splash .ring{stroke-dasharray:16 84;stroke-dashoffset:0;animation:ring calc(var(--T)*.75) cubic-bezier(.45,.05,.4,1) calc(var(--T)*.1) 1 both}
-@keyframes ring{0%{stroke-dashoffset:16;opacity:0}8%{opacity:1}88%{opacity:1}100%{stroke-dashoffset:-84;opacity:0}}
-/* 별 반짝임 */
-#splash .st{transform-box:fill-box;transform-origin:center;opacity:0;animation:tw calc(var(--T)*.5) ease-in-out 1 both}
-@keyframes tw{0%{transform:scale(0) rotate(0);opacity:0}45%{transform:scale(1.35) rotate(25deg);opacity:1}100%{transform:scale(0) rotate(50deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){#splash .ring,#splash .st{animation:none;opacity:0}}
+#splash svg{width:250px;height:250px;overflow:visible}
+#splash .t{color:#e8ecf8;font-size:21px;font-weight:700;letter-spacing:.5px}
+#splash .glow{stroke-dasharray:19 400;stroke-dashoffset:24;animation:shine calc(var(--T)*.6) linear 1 both}
+/* 1) 줄기를 따라 천천히 출발해 가속하며 원 위 지점까지 */
+@keyframes shine{0%{stroke-dashoffset:24;animation-timing-function:cubic-bezier(.55,0,.95,.5)}100%{stroke-dashoffset:-104}}
+/* 2) 도착한 지점에서 양쪽으로 갈라져 원 테두리를 따라 아래쪽에서 만나며 사라짐 */
+#splash .arc{stroke-dasharray:12 400;stroke-dashoffset:14;animation:arc calc(var(--T)*.42) cubic-bezier(.2,.55,.45,1) calc(var(--T)*.572) 1 both}
+@keyframes arc{0%{stroke-dashoffset:14;opacity:1}72%{opacity:1}100%{stroke-dashoffset:-96;opacity:0}}
+@media (prefers-reduced-motion:reduce){#splash .glow,#splash .arc{animation:none;opacity:0}}
 </style>
 </head>
 <body>
 <div id="splash" aria-label="로딩 중">
-  <div class="ic">
-    <img src="icons/icon-512.png" alt="">
-    <svg viewBox="0 0 512 512" aria-hidden="true">
-      <defs><filter id="halo" filterUnits="userSpaceOnUse" x="-50" y="-50" width="612" height="612"><feGaussianBlur stdDeviation="9"/></filter></defs>
-      <g fill="none" stroke-linecap="round" transform="rotate(-90 257 250)">
-        <circle class="ring" pathLength="100" cx="257" cy="250" r="157" stroke="#ffb400" stroke-opacity=".9" stroke-width="26" filter="url(#halo)"/>
-        <circle class="ring" pathLength="100" cx="257" cy="250" r="157" stroke="#fff" stroke-width="12"/>
-      </g>
-      <path class="st" style="animation-delay:calc(var(--T)*0.55)" d="M112 56 Q112 86 142 86 Q112 86 112 116 Q112 86 82 86 Q112 86 112 56Z" fill="#fff" stroke="#ffc928" stroke-width="3" stroke-linejoin="round"/><path class="st" style="animation-delay:calc(var(--T)*0.75)" d="M62 148 Q62 168 82 168 Q62 168 62 188 Q62 168 42 168 Q62 168 62 148Z" fill="#fff" stroke="#ffc928" stroke-width="3" stroke-linejoin="round"/><path class="st" style="animation-delay:calc(var(--T)*0.65)" d="M440 101 Q440 125 464 125 Q440 125 440 149 Q440 125 416 125 Q440 125 440 101Z" fill="#fff" stroke="#ffc928" stroke-width="3" stroke-linejoin="round"/><path class="st" style="animation-delay:calc(var(--T)*0.9)" d="M472 222 Q472 235 485 235 Q472 235 472 248 Q472 235 459 235 Q472 235 472 222Z" fill="#fff" stroke="#ffc928" stroke-width="3" stroke-linejoin="round"/><path class="st" style="animation-delay:calc(var(--T)*0.85)" d="M300 26 Q300 40 314 40 Q300 40 300 54 Q300 40 286 40 Q300 40 300 26Z" fill="#fff" stroke="#ffc928" stroke-width="3" stroke-linejoin="round"/><path class="st" style="animation-delay:calc(var(--T)*1.0)" d="M150 290 Q150 300 160 300 Q150 300 150 310 Q150 300 140 300 Q150 300 150 290Z" fill="#fff" stroke="#ffc928" stroke-width="3" stroke-linejoin="round"/>
-    </svg>
-  </div>
+  <svg viewBox="-140 -140 280 280" aria-hidden="true">
+    <defs>
+      <linearGradient id="redg" gradientUnits="userSpaceOnUse" x1="0" y1="95" x2="0" y2="-95">
+        <stop offset="0" stop-color="#ff8a8a"/><stop offset="1" stop-color="#f03e46"/>
+      </linearGradient>
+      <radialGradient id="ball" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#202020"/><stop offset="1" stop-color="#000"/></radialGradient>
+      <filter id="halo" filterUnits="userSpaceOnUse" x="-160" y="-200" width="320" height="400"><feGaussianBlur stdDeviation="7"/></filter>
+    </defs>
+    <circle r="125" fill="url(#ball)" stroke="#fff" stroke-width="6"/>
+    <g transform="scale(.82) rotate(27.5)">
+      <path d="M0 95 L0 -95 L-36 -60" fill="none" stroke="url(#redg)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+      <path class="glow" pathLength="100" d="M0 95 L0 -152" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="30" stroke-linecap="round" filter="url(#halo)"/>
+      <path class="glow" pathLength="100" d="M0 95 L0 -152" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+    </g>
+    <!-- 1이 가리키는 원 위 지점(57.7,-110.9)에서 양쪽으로 갈라져 흐르는 빛 -->
+    <g fill="none" stroke-linecap="round">
+      <path class="arc" pathLength="100" d="M57.72 -110.88 A125 125 0 0 1 -57.72 110.88" stroke="#fff" stroke-opacity=".8" stroke-width="22" filter="url(#halo)"/>
+      <path class="arc" pathLength="100" d="M57.72 -110.88 A125 125 0 0 0 -57.72 110.88" stroke="#fff" stroke-opacity=".8" stroke-width="22" filter="url(#halo)"/>
+      <path class="arc" pathLength="100" d="M57.72 -110.88 A125 125 0 0 1 -57.72 110.88" stroke="#fff" stroke-width="11"/>
+      <path class="arc" pathLength="100" d="M57.72 -110.88 A125 125 0 0 0 -57.72 110.88" stroke="#fff" stroke-width="11"/>
+    </g>
+  </svg>
   <div class="t">Leafy Lucky</div>
 </div>
 <main>
