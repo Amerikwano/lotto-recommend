@@ -130,15 +130,19 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 <div id="splash" aria-label="로딩 중">
   <svg viewBox="-140 -140 280 280" aria-hidden="true">
     <defs>
-      <linearGradient id="redg" gradientUnits="userSpaceOnUse" x1="0" y1="95" x2="0" y2="-95">
-        <stop offset="0" stop-color="#ff8a8a"/><stop offset="1" stop-color="#f03e46"/>
-      </linearGradient>
-      <radialGradient id="ball" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#202020"/><stop offset="1" stop-color="#000"/></radialGradient>
+      <radialGradient id="sph" cx="35%" cy="28%" r="85%"><stop offset="0" stop-color="#4a4f5c"/><stop offset=".35" stop-color="#1c1f27"/><stop offset="1" stop-color="#000"/></radialGradient>
+<radialGradient id="glow3" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f03e46" stop-opacity=".45"/><stop offset="1" stop-color="#f03e46" stop-opacity="0"/></radialGradient>
+<linearGradient id="face" gradientUnits="userSpaceOnUse" x1="-20" y1="-95" x2="20" y2="95"><stop offset="0" stop-color="#ff7a82"/><stop offset=".5" stop-color="#f03e46"/><stop offset="1" stop-color="#c2182a"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9aa0ad"/></linearGradient>
       <filter id="halo" filterUnits="userSpaceOnUse" x="-160" y="-200" width="320" height="400"><feGaussianBlur stdDeviation="7"/></filter>
     </defs>
-    <circle r="125" fill="url(#ball)" stroke="#fff" stroke-width="6"/>
+    <circle r="128" fill="url(#glow3)"/>
+    <circle r="125" fill="url(#sph)" stroke="url(#rim)" stroke-width="6"/>
+    <path d="M-100 -50 A112 112 0 0 1 100 -50 A140 70 0 0 0 -100 -50Z" fill="#fff" opacity=".22"/>
     <g transform="scale(.82) rotate(15)">
-      <path d="M0 95 L0 -95 L-36 -60" fill="none" stroke="url(#redg)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M0 95 L0 -95 L-36 -60" transform="translate(4.00 6.00)" fill="none" stroke="#961824" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 95 L0 -95 L-36 -60" transform="translate(3.33 5.00)" fill="none" stroke="#8f1622" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 95 L0 -95 L-36 -60" transform="translate(2.67 4.00)" fill="none" stroke="#881420" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 95 L0 -95 L-36 -60" transform="translate(2.00 3.00)" fill="none" stroke="#82121e" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 95 L0 -95 L-36 -60" transform="translate(1.33 2.00)" fill="none" stroke="#7b101c" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 95 L0 -95 L-36 -60" transform="translate(0.67 1.00)" fill="none" stroke="#740e1a" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 95 L0 -95 L-36 -60" fill="none" stroke="url(#face)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M0 95 L0 -95 L-36 -60" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" transform="translate(-4 -4)"/>
+      <path d="M0 95 L0 -95 L-36 -60" fill="none" stroke="#7a0f1c" stroke-opacity=".5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" transform="translate(7 8)"/>
       <path class="glow" pathLength="100" d="M0 95 L0 -152" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="30" stroke-linecap="round" filter="url(#halo)"/>
       <path class="glow" pathLength="100" d="M0 95 L0 -152" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
     </g>
