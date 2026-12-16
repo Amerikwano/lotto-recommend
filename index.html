@@ -180,6 +180,7 @@ table.st th:first-child,table.st td:first-child{text-align:left}
     </div>
     <button class="p" id="recAgain" style="background:#0ca678;border-color:#0ca678">상위 N개에서 5세트</button>
   </div>
+  <div class="row" style="margin-top:10px"><button id="savedOpen" style="width:100%">📂 저장한 번호 보기 (<span id="savedCnt">0</span>)</button></div>
   <div id="out" style="margin-top:10px"></div>
 </div>
 
@@ -220,12 +221,6 @@ table.st th:first-child,table.st td:first-child{text-align:left}
   <div id="btOut"></div>
 </div>
 
-<div class="card" id="savedCard">
-  <h2>저장한 번호</h2>
-  <div class="small" id="savedSum" style="margin-bottom:6px"></div>
-  <div id="savedBody"></div>
-</div>
-
 <div class="warn">⚠️ 로또는 매 회차 독립적인 무작위 추첨이라, 과거 통계로 당첨 확률이 높아지지는 않아요. 어떤 조합이든 당첨 확률은 1/8,145,060 으로 같습니다. 재미·참고용으로만 쓰세요.</div>
 </main>
 
@@ -234,6 +229,14 @@ table.st th:first-child,table.st td:first-child{text-align:left}
 </button>
 
 <div id="toast"></div>
+
+<div class="pop" id="savedPop">
+  <div class="pop-card">
+    <div class="pop-head"><h2>저장한 번호</h2><button id="savedClose">닫기 ✕</button></div>
+    <div class="small" id="savedSum" style="margin-bottom:6px"></div>
+    <div id="savedBody"></div>
+  </div>
+</div>
 
 <div class="pop" id="buy">
   <div class="pop-card">
@@ -634,6 +637,10 @@ $('buyReset').onclick = () => document.querySelectorAll('#buyBody .chip.done, #b
 $('buyCopy').onclick = () => copyText(buySets.map((c,k)=>`${'ABCDE'[k]}: ${fmtSet(c)}`).join('\n'), '전체 번호를 복사했어요');
 
 // ---------- 저장한 번호 + 당첨 비교 ----------
+$('savedOpen').onclick = () => { renderSaved(); $('savedPop').classList.add('on'); document.body.style.overflow = 'hidden'; };
+const closeSaved = () => { $('savedPop').classList.remove('on'); document.body.style.overflow = ''; };
+$('savedClose').onclick = closeSaved;
+$('savedPop').addEventListener('click', e => { if (e.target === $('savedPop')) closeSaved(); });
 function judge(c, win){
   const m = c.filter(x => win.n.includes(x)).length, bonus = !!win.b && c.includes(win.b);
   let rank = '';
@@ -642,6 +649,7 @@ function judge(c, win){
 }
 function renderSaved(){
   const all = loadSaved(), rows = window.LOTTO_DRAWS || [];
+  $('savedCnt').textContent = all.length;
   if (!all.length){ $('savedSum').textContent = ''; $('savedBody').innerHTML = '<div class="small">추천 결과의 \'☆ 저장\'을 누르면 여기에 모이고, 추첨 후 당첨 번호와 자동으로 비교해요. (이 기기의 브라우저에만 저장돼요)</div>'; return; }
   const groups = {}; all.forEach(x => (groups[x.no] = groups[x.no] || []).push(x));
   let wins = 0, checked = 0;
