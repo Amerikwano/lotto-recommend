@@ -53,6 +53,27 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
 .pop-card{background:#fff;border-radius:14px;padding:14px;width:100%;max-width:560px;max-height:96vh;overflow:auto}
 .pop-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .pop-head h2{margin:0}
+.ball.sm{width:27px;height:27px;font-size:12px}
+.ball.bonus{box-shadow:0 0 0 2px #fff,0 0 0 4px #adb5bd}
+.plus{color:var(--mute);font-weight:700;margin:0 2px}
+.lrow{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;padding:7px 0;border-top:1px solid var(--line)}
+.lrow .no{width:52px;flex:none;font-size:11px;line-height:1.3;color:var(--mute)}
+.lmain{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;margin:8px 0 12px}
+.lmain .ball{width:37px;height:37px;font-size:16px}
+.lmain .plus,.lrow .plus{flex:none}
+table.st{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+table.st th,table.st td{padding:5px 4px;border-top:1px solid var(--line);text-align:right}
+table.st th{white-space:nowrap;padding-right:12px;font-weight:600}
+table.st th:first-child,table.st td:first-child{text-align:left}
+.rlist{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.rlist table{width:100%;border-collapse:collapse;font-size:12px}
+.rlist th,.rlist td{padding:4px 8px;text-align:right;border-bottom:1px solid #eef0f5}
+.rlist th{position:sticky;top:0;background:#f1f3f9}
+.dec{display:flex;align-items:flex-end;gap:3px;height:70px;margin-top:8px;position:relative}
+.dec .exp{position:absolute;left:0;right:0;border-top:2px dashed #e03131;pointer-events:none}
+.dec div{flex:1;background:#0b7285;border-radius:2px 2px 0 0;position:relative;min-height:1px}
+.decx{display:flex;gap:3px;font-size:9px;color:var(--mute);text-align:center;line-height:1.3}
+.decx span{flex:1}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{padding:7px 12px;cursor:pointer}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
@@ -99,6 +120,11 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
 <h1>🎱 로또 번호 추천</h1>
 <div class="sub" id="meta"></div>
 
+<div class="card" id="latest">
+  <h2>최근 당첨번호</h2>
+  <div id="latestBody"></div>
+</div>
+
 <div class="card">
   <h2>번호 뽑기</h2>
   <div class="row">
@@ -140,16 +166,24 @@ table.map thead th.s0,table.map thead th.s1{z-index:4}
 </div>
 
 <div class="card">
-  <h2>백테스트 (과거 회차와 비교)</h2>
-  <div class="small" style="margin-bottom:8px">각 회차를 맞히기 직전까지의 데이터만으로 5세트를 뽑고, 실제 당첨번호(보너스 제외)와 몇 개 일치했는지 셉니다. 위의 분석 범위·겹침 설정을 따라요.</div>
+  <h2>순위 백테스트 (해당 회차 제외 → 몇 번째에 맞추나)</h2>
+  <div class="small" style="margin-bottom:8px">회차 하나를 뺀 <b>나머지 모든 당첨번호</b>로 번호·차이값 확률 모델을 만들고, 가능한 8,145,060개 조합을 점수순으로 줄 세웠을 때 <b>빼놓은 실제 당첨 조합이 몇 번째</b>에 오는지 기록해요. 무작위라면 평균 약 4,072,530번째(상위 50%)예요.</div>
   <div class="row">
     <label class="small">검증 회차 수
-      <select id="btn"><option value="50">최근 50회</option><option value="100" selected>최근 100회</option><option value="200">최근 200회</option><option value="400">최근 400회</option></select>
+      <select id="btn"><option value="10">최근 10회</option><option value="50">최근 50회</option><option value="100" selected>최근 100회</option><option value="200">최근 200회</option><option value="500">최근 500회</option><option value="0">전체 회차</option></select>
     </label>
-    <button class="p" id="bt" style="background:#0b7285;border-color:#0b7285">백테스트 실행</button>
+    <button class="p" id="bt" style="background:#0b7285;border-color:#0b7285">시뮬레이션 실행</button>
+    <button id="btStop" style="display:none">중지</button>
   </div>
   <div class="small" id="btProg" style="margin-top:8px"></div>
   <div id="btOut"></div>
+</div>
+
+<div class="card" id="recCard" style="display:none">
+  <h2 id="recTitle">다음 회차 추천 (순위 통계 기반)</h2>
+  <div class="small" style="margin-bottom:6px" id="recDesc"></div>
+  <div id="recOut"></div>
+  <div class="row" style="margin-top:8px"><button class="p" id="recAgain">같은 구간에서 다시 뽑기</button></div>
 </div>
 
 <div class="warn">⚠️ 로또는 매 회차 독립적인 무작위 추첨이라, 과거 통계로 당첨 확률이 높아지지는 않아요. 어떤 조합이든 당첨 확률은 1/8,145,060 으로 같습니다. 재미·참고용으로만 쓰세요.</div>
@@ -182,7 +216,7 @@ function currentDraws(){
   return k ? draws.slice(-k) : draws;
 }
 
-function buildModel(ds){
+function countsOf(ds){
   const freq = new Array(N+1).fill(0);
   const gaps = Array.from({length:7}, () => new Array(N+1).fill(0));
   for (const d of ds){
@@ -190,14 +224,18 @@ function buildModel(ds){
     d.forEach((n,i)=>{ freq[n]++; gaps[i][n-prev]++; prev = n; });
     gaps[6][N+1-prev]++;
   }
-  const T = ds.length;
+  return {freq, gaps, T: ds.length};
+}
+function modelFrom(c){
+  const {freq, gaps, T} = c;
   // 라플라스 스무딩 후 로그 확률
-  const lnum = freq.map(c => Math.log((c+1)/(T*6+N)));
-  const lgap = gaps.map(g => g.map(c => Math.log((c+1)/(T+N))));
+  const lnum = Float64Array.from(freq, c => Math.log((c+1)/(T*6+N)));
+  const lgap = gaps.map(g => Float64Array.from(g, c => Math.log((c+1)/(T+N))));
   const pnum = freq.map(c => (c+1)/(T*6+N));
   const pgap = gaps.map(g => g.map(c => (c+1)/(T+N)));
   return {freq, gaps, T, lnum, lgap, pnum, pgap};
 }
+function buildModel(ds){ return modelFrom(countsOf(ds)); }
 
 // 모든 C(45,6) 조합을 점수화해서 상위 K개 유지
 function topCombos(m, K=4000){
@@ -297,53 +335,167 @@ $('rnd').onclick = () => {
   render(sampleSets(m, +$('ov').value), '번호·차이값 확률로 가중 추첨한 결과 (누를 때마다 바뀜)');
 };
 
-// ---------- 백테스트 ----------
-function comb(n,k){ let r=1; for(let i=1;i<=k;i++) r=r*(n-k+i)/i; return r; }
-const HYP = Array.from({length:7},(_,k)=>comb(6,k)*comb(39,6-k)/comb(45,6)); // 무작위 세트의 일치 개수 분포
-const overlap = (a,b) => a.filter(x=>b.includes(x)).length;
-
-async function runBacktest(n, onProg){
-  const win = +$('range').value, ov = +$('ov').value;
-  const modes = {top:{hist:new Array(7).fill(0), best:new Array(7).fill(0)}, rnd:{hist:new Array(7).fill(0), best:new Array(7).fill(0)}};
-  const start = draws.length - n;
-  for (let k=start; k<draws.length; k++){
-    const train = draws.slice(win ? Math.max(0,k-win) : 0, k);
-    const m = buildModel(train), actual = draws[k];
-    const sets = {top: pickDiverse(topCombos(m), ov).map(r=>r.c), rnd: sampleSets(m, ov).map(r=>r.c)};
-    for (const key of ['top','rnd']){
-      let best = 0;
-      for (const c of sets[key]){ const o = overlap(c, actual); modes[key].hist[o]++; if (o>best) best=o; }
-      modes[key].best[best]++;
-    }
-    if ((k-start)%5===4 || k===draws.length-1){ onProg(k-start+1, n); await new Promise(r=>setTimeout(r)); }
-  }
-  return modes;
+// ---------- 최근 당첨번호 (화면 상단) ----------
+function renderLatest(){
+  const rows = window.LOTTO_DRAWS || [];
+  if (!rows.length) return;
+  const wd = ['일','월','화','수','목','금','토'];
+  const fmt = d => { if (!d) return ''; const [y,m,dd] = d.split('-').map(Number); return `${d} (${wd[new Date(y,m-1,dd).getDay()]})`; };
+  const balls = (r, sm) => r.n.map(n=>`<span class="ball${sm?' sm':''}" style="background:${color(n)}">${n}</span>`).join('') +
+    (r.b ? `<span class="plus">+</span><span class="ball${sm?' sm':''} bonus" style="background:${color(r.b)}" title="보너스 번호">${r.b}</span>` : '');
+  const last = rows[rows.length-1];
+  let nextTxt = '';
+  if (last.d){ const [y,m,dd] = last.d.split('-').map(Number); const nx = new Date(y,m-1,dd+7);
+    nextTxt = `다음 추첨 제${last.no+1}회 · ${nx.getFullYear()}-${String(nx.getMonth()+1).padStart(2,'0')}-${String(nx.getDate()).padStart(2,'0')} (${wd[nx.getDay()]})`; }
+  let h = `<div class="small"><b style="color:var(--ink);font-size:15px">제${last.no}회</b> · ${fmt(last.d)}</div>`+
+          `<div class="lmain">${balls(last,false)}</div>`;
+  rows.slice(-5,-1).reverse().forEach(r => { h += `<div class="lrow"><span class="no">제${r.no}회<br>${(r.d||'').slice(5)}</span>${balls(r,true)}</div>`; });
+  if (nextTxt) h += `<div class="small" style="margin-top:8px">${nextTxt}</div>`;
+  $('latestBody').innerHTML = h;
 }
 
-function btTable(modes, n){
-  const sets = n*5;
-  const avg = h => h.reduce((s,c,k)=>s+c*k,0)/sets;
-  const ge3 = h => h.slice(3).reduce((a,b)=>a+b,0);
-  const expHist = HYP.map(p=>p*sets);
-  const expAvg = HYP.reduce((s,p,k)=>s+p*k,0);
-  const pct = (c)=> (c/sets*100).toFixed(2)+'%';
-  let h = `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:10px"><tr style="color:var(--mute);text-align:right"><th style="text-align:left">일치 개수</th><th>확률 최고</th><th>가중 랜덤</th><th>완전 무작위(이론)</th></tr>`;
-  for (let k=0;k<=6;k++) h += `<tr style="border-top:1px solid var(--line);text-align:right"><td style="text-align:left">${k}개</td><td>${modes.top.hist[k]}</td><td>${modes.rnd.hist[k]}</td><td>${expHist[k].toFixed(1)}</td></tr>`;
-  h += `<tr style="border-top:2px solid var(--line);text-align:right;font-weight:600"><td style="text-align:left">세트당 평균 일치</td><td>${avg(modes.top.hist).toFixed(3)}</td><td>${avg(modes.rnd.hist).toFixed(3)}</td><td>${expAvg.toFixed(3)}</td></tr>`;
-  h += `<tr style="text-align:right;font-weight:600"><td style="text-align:left">3개 이상 (5등↑) 비율</td><td>${pct(ge3(modes.top.hist))}</td><td>${pct(ge3(modes.rnd.hist))}</td><td>${(HYP.slice(3).reduce((a,b)=>a+b,0)*100).toFixed(2)}%</td></tr></table>`;
-  h += `<div class="small" style="margin-top:8px">총 ${n}회차 × 5세트 = ${sets}세트 기준. 회차당 5세트 중 최고 일치: 확률 최고 ${modes.top.best.map((c,k)=>c?k+'개 '+c+'회':'').filter(Boolean).join(', ')} / 가중 랜덤 ${modes.rnd.best.map((c,k)=>c?k+'개 '+c+'회':'').filter(Boolean).join(', ')}</div>`;
-  return h;
+// ---------- 순위 백테스트 ----------
+const TOTAL = 8145060;   // C(45,6)
+
+// 조합 점수 = Σ log 번호확률 + Σ log 차이값확률 (모든 항이 음수라 부분합은 단조 감소 → 가지치기 가능)
+// 점수가 S보다 높은 조합 수 + 1 = 순위
+function rankOf(m, S){
+  const A=m.lnum, G0=m.lgap[0], G1=m.lgap[1], G2=m.lgap[2], G3=m.lgap[3], G4=m.lgap[4], G5=m.lgap[5], G6=m.lgap[6];
+  let cnt = 0;
+  for (let a=1;a<=40;a++){ const s1=A[a]+G0[a]; if (s1<=S) continue;
+   for (let b=a+1;b<=41;b++){ const s2=s1+A[b]+G1[b-a]; if (s2<=S) continue;
+    for (let c=b+1;c<=42;c++){ const s3=s2+A[c]+G2[c-b]; if (s3<=S) continue;
+     for (let d=c+1;d<=43;d++){ const s4=s3+A[d]+G3[d-c]; if (s4<=S) continue;
+      for (let e=d+1;e<=44;e++){ const s5=s4+A[e]+G4[e-d]; if (s5<=S) continue;
+       for (let f=e+1;f<=45;f++){ if (s5+A[f]+G5[f-e]+G6[46-f] > S) cnt++; }
+  }}}}}
+  return cnt + 1;
+}
+// 모든 조합을 한 번씩 돌며 cb(점수, a,b,c,d,e,f) 호출
+function enumerate(m, cb){
+  const A=m.lnum, G0=m.lgap[0], G1=m.lgap[1], G2=m.lgap[2], G3=m.lgap[3], G4=m.lgap[4], G5=m.lgap[5], G6=m.lgap[6];
+  for (let a=1;a<=40;a++){ const s1=A[a]+G0[a];
+   for (let b=a+1;b<=41;b++){ const s2=s1+A[b]+G1[b-a];
+    for (let c=b+1;c<=42;c++){ const s3=s2+A[c]+G2[c-b];
+     for (let d=c+1;d<=43;d++){ const s4=s3+A[d]+G3[d-c];
+      for (let e=d+1;e<=44;e++){ const s5=s4+A[e]+G4[e-d];
+       for (let f=e+1;f<=45;f++) cb(s5+A[f]+G5[f-e]+G6[46-f], a,b,c,d,e,f);
+  }}}}}
+}
+
+let btRows = [], btStop = false;
+const tick = () => new Promise(r => setTimeout(r));
+
+async function runRankBacktest(n, onProg){
+  const D = draws.length, base = countsOf(draws), start = D - n;
+  btRows = []; btStop = false;
+  const t0 = performance.now(); let tLast = t0;
+  for (let k = D-1; k >= start && !btStop; k--){
+    const d = draws[k];
+    const f = base.freq.slice(), g = base.gaps.map(x=>x.slice());   // 해당 회차를 뺀 나머지로 학습
+    let prev = 0; d.forEach((x,i)=>{ f[x]--; g[i][x-prev]--; prev = x; }); g[6][N+1-prev]--;
+    const m = modelFrom({freq:f, gaps:g, T:D-1});
+    btRows.push({no:k+1, rank: rankOf(m, scoreOf(m, d))});
+    if (performance.now() - tLast > 120){ tLast = performance.now(); onProg(btRows.length, n, performance.now()-t0); await tick(); }
+  }
+  return btRows;
+}
+
+function erfc(x){ // Abramowitz-Stegun 근사
+  const z = Math.abs(x), t = 1/(1+0.5*z);
+  const r = t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));
+  return x>=0 ? r : 2-r;
+}
+const fmtN = x => Math.round(x).toLocaleString();
+
+function btStats(rows){
+  const n = rows.length, ranks = rows.map(r=>r.rank).sort((a,b)=>a-b), pct = rows.map(r=>r.rank/TOTAL);
+  const q = p => ranks[Math.min(n-1, Math.max(0, Math.round(p*(n-1))))];
+  const mean = pct.reduce((a,b)=>a+b,0)/n;
+  const z = (mean-0.5)/Math.sqrt(1/(12*n));
+  const cuts = [0.01,0.05,0.1,0.25,0.5];
+  const hits = cuts.map(c => pct.filter(p=>p<=c).length);
+  const dec = new Array(10).fill(0); pct.forEach(p => dec[Math.min(9, Math.floor(p*10))]++);
+  const best = rows.reduce((a,b)=>b.rank<a.rank?b:a), worst = rows.reduce((a,b)=>b.rank>a.rank?b:a);
+  return {n, ranks, q, mean, z, p: erfc(Math.abs(z)/Math.SQRT2), cuts, hits, dec, best, worst};
+}
+
+function renderBt(st, secs){
+  let h = `<table class="st"><tr><th>검증 회차</th><td>${st.n.toLocaleString()}회</td></tr>
+  <tr><th>맞춘 순위 중앙값</th><td><b>${fmtN(st.q(.5))}번째</b> (상위 ${(st.q(.5)/TOTAL*100).toFixed(1)}%)</td></tr>
+  <tr><th>평균 위치(상위 %)</th><td>${(st.mean*100).toFixed(1)}% <span class="small">(무작위 50%)</span></td></tr>
+  <tr><th>가장 잘 맞춘 회차</th><td>제${st.best.no}회 · ${fmtN(st.best.rank)}번째 (상위 ${(st.best.rank/TOTAL*100).toFixed(2)}%)</td></tr>
+  <tr><th>가장 못 맞춘 회차</th><td>제${st.worst.no}회 · ${fmtN(st.worst.rank)}번째 (상위 ${(st.worst.rank/TOTAL*100).toFixed(1)}%)</td></tr></table>`;
+  h += `<div class="small" style="margin-top:10px"><b style="color:var(--ink)">상위 구간에 들어간 횟수</b> (무작위 기대값과 비교)</div>
+  <table class="st"><tr class="small"><th>구간</th><th>실제</th><th>무작위 기대</th></tr>`;
+  st.cuts.forEach((c,i) => { h += `<tr><td>상위 ${c*100}% 이내</td><td>${st.hits[i]}회</td><td>${(st.n*c).toFixed(1)}회</td></tr>`; });
+  h += `</table>`;
+  const mx = Math.max(...st.dec, st.n/10);
+  h += `<div class="small" style="margin-top:10px"><b style="color:var(--ink)">순위 분포</b> (상위 몇 %까지의 구간별 횟수, 빨간 점선=무작위 기대 ${(st.n/10).toFixed(1)}회)</div>
+  <div class="dec">${st.dec.map(c=>`<div style="height:${Math.max(1,c/mx*100)}%" title="${c}회"></div>`).join('')}<span class="exp" style="bottom:${st.n/10/mx*100}%"></span></div>
+  <div class="decx">${st.dec.map((c,i)=>`<span>${c}<br>~${(i+1)*10}%</span>`).join('')}</div>`;
+  const verdict = st.p >= 0.05
+    ? `맞춘 순위가 전체 조합에 고르게 퍼져 있어요. 이 모델은 실제 당첨 조합을 상위로 끌어올리지 못했고, <b>무작위와 구분되지 않아요</b>.`
+    : (st.z < 0 ? `평균 순위가 무작위보다 <b>유의하게 높아요</b>.` : `평균 순위가 무작위보다 <b>유의하게 낮아요</b> (모델이 정답을 오히려 뒤로 밀었어요).`);
+  h += `<div class="small" style="margin-top:10px">평균 위치 z=${st.z.toFixed(2)}, p=${st.p.toFixed(3)} → ${verdict} ${secs?`<span>(계산 ${secs.toFixed(1)}초)</span>`:''}</div>`;
+  const rows = btRows.map(r=>`<tr><td>제${r.no}회</td><td>${fmtN(r.rank)}번째</td><td>${(r.rank/TOTAL*100).toFixed(2)}%</td></tr>`).join('');
+  h += `<details style="margin-top:10px"><summary class="small" style="cursor:pointer">회차별 기록 보기 (${btRows.length}건)</summary><div class="rlist"><table><tr><th>회차</th><th>맞춘 순위</th><th>상위</th></tr>${rows}</table></div></details>`;
+  $('btOut').innerHTML = h;
+}
+
+// 맞춘 순위 분포의 대표 지점(10·30·50·70·90%) 근처에서 조합을 하나씩 뽑는다
+const REC_PTS = [0.1, 0.3, 0.5, 0.7, 0.9];
+let recState = null;
+function makeRecommendation(st){
+  const m = buildModel(draws);               // 모든 회차로 학습 → 다음 회차용
+  const centers = REC_PTS.map(p => st.q(p)/TOTAL), half = 0.005;
+  const NB = 12000, OFF = 120, SC = 100;
+  const hist = new Uint32Array(NB);
+  enumerate(m, s => { let b = Math.floor((s+OFF)*SC); if (b<0) b=0; else if (b>=NB) b=NB-1; hist[b]++; });
+  const bandOf = new Int8Array(NB).fill(-1);
+  let cum = 0;
+  for (let b=NB-1; b>=0; b--){
+    const mid = cum + hist[b]/2; cum += hist[b];
+    centers.forEach((c,k) => { if (mid >= (c-half)*TOTAL && mid <= (c+half)*TOTAL) bandOf[b] = k; });
+  }
+  const cnt = new Array(centers.length).fill(0), pick = centers.map(()=>null);
+  enumerate(m, (s,a,b,c,d,e,f) => {
+    let bi = Math.floor((s+OFF)*SC); if (bi<0) bi=0; else if (bi>=NB) bi=NB-1;
+    const k = bandOf[bi]; if (k < 0) return;
+    cnt[k]++; if (Math.random()*cnt[k] < 1) pick[k] = [a,b,c,d,e,f];
+  });
+  return pick.map((c,k) => c && ({c, target: centers[k], rank: rankOf(m, scoreOf(m,c))}));
+}
+function renderRec(sets, st){
+  $('recCard').style.display = '';
+  $('recTitle').textContent = `제${draws.length+1}회 추천 (순위 통계 기반)`;
+  $('recDesc').innerHTML = `백테스트에서 실제 당첨 조합이 모델 순위의 <b>10·30·50·70·90% 지점</b>(${REC_PTS.map(p=>fmtN(st.q(p))+'위').join(' · ')})에 놓였어요. 그 순위대와 같은 구간에서 한 조합씩 뽑았어요. 상위권만 고르면 오히려 과거 당첨 위치와 어긋나기 때문이에요.`;
+  $('recOut').innerHTML = sets.map((r,i)=>{
+    if (!r) return '';
+    const g = r.c.map((x,j)=>x-(j?r.c[j-1]:0));
+    return `<div class="set"><span class="lab">${'ABCDE'[i]}</span>`+
+      r.c.map(n=>`<span class="ball" style="background:${color(n)}">${n}</span>`).join('')+
+      `<div class="gaps">모델 순위 ${fmtN(r.rank)}번째 (상위 ${(r.rank/TOTAL*100).toFixed(1)}%) · 목표 ${(r.target*100).toFixed(1)}% 구간 · 시작 ${g[0]} 차이값 ${g.slice(1).map(x=>'+'+x).join(' ')}</div></div>`;
+  }).join('');
 }
 
 $('bt').onclick = async () => {
-  const b = $('bt'); b.disabled = true; $('btOut').innerHTML = '';
-  const n = Math.min(+$('btn').value, draws.length-50);
+  const b = $('bt'); b.disabled = true; $('btStop').style.display = ''; $('btOut').innerHTML = ''; $('recCard').style.display = 'none';
+  const sel = +$('btn').value, n = Math.min(sel || draws.length, draws.length - 50);
   const t0 = performance.now();
-  const modes = await runBacktest(n, (i,t)=>{ $('btProg').textContent = `계산 중… ${i}/${t}회차`; });
-  $('btProg').textContent = `완료 (${((performance.now()-t0)/1000).toFixed(1)}초)`;
-  $('btOut').innerHTML = btTable(modes, n);
-  b.disabled = false;
+  await runRankBacktest(n, (i,tt,ms)=>{ const eta = ms/i*(tt-i)/1000; $('btProg').textContent = `계산 중… ${i}/${tt}회차 (남은 시간 약 ${Math.ceil(eta)}초)`; });
+  const secs = (performance.now()-t0)/1000;
+  $('btProg').textContent = btStop ? `중지됨 (${btRows.length}회차까지 기록)` : `완료 (${secs.toFixed(1)}초)`;
+  $('btStop').style.display = 'none'; b.disabled = false;
+  if (btRows.length >= 5){
+    const st = btStats(btRows); renderBt(st, secs);
+    $('btProg').textContent += ' · 추천 계산 중…'; await tick();
+    recState = st; renderRec(makeRecommendation(st), st);
+    $('btProg').textContent = $('btProg').textContent.replace(' · 추천 계산 중…','');
+  }
 };
+$('btStop').onclick = () => { btStop = true; };
+$('recAgain').onclick = () => { if (recState) renderRec(makeRecommendation(recState), recState); };
 
 // ---------- 번호 출현표 ----------
 let mapN = 100;
@@ -458,7 +610,7 @@ $('popClose').onclick = closePop;
 $('pop').addEventListener('click', e => { if (e.target === $('pop')) closePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 
-updateMeta(); refresh(); renderMap();
+updateMeta(); refresh(); renderMap(); renderLatest();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 // 시작 로딩 화면: 빛 연출(--T)이 끝나는 순간에 맞춰 닫힘 (앱 준비가 더 늦으면 준비될 때까지 대기)

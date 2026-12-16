@@ -26,14 +26,16 @@ def valid(nums):
 
 
 def main():
-    cur = load_current()  # [{"no":1,"n":[...]}]
+    cur = load_current()  # [{"no":1,"n":[...],"b":보너스,"d":"YYYY-MM-DD"}]
     by_no = {d["no"]: d["n"] for d in cur}
+    meta = {d["no"]: (d.get("b"), d.get("d")) for d in cur}
 
     try:
         for x in get(SRC):
             nums = sorted(x["numbers"])
             if valid(nums):
                 by_no[x["draw_no"]] = nums
+                meta[x["draw_no"]] = (x.get("bonus_no"), (x.get("date") or "")[:10] or None)
     except Exception as e:
         print("primary source failed:", e, file=sys.stderr)
 
@@ -51,6 +53,7 @@ def main():
         if not valid(nums):
             break
         by_no[no] = nums
+        meta[no] = (j.get("bnusNo"), j.get("drwNoDate"))
         no += 1
 
     if not by_no:
@@ -61,7 +64,15 @@ def main():
     if missing:
         sys.exit(f"missing draws: {missing[:10]}")
 
-    out = [{"no": i, "n": by_no[i]} for i in range(1, last + 1)]
+    out = []
+    for i in range(1, last + 1):
+        row = {"no": i, "n": by_no[i]}
+        b, d = meta.get(i, (None, None))
+        if b:
+            row["b"] = b
+        if d:
+            row["d"] = d
+        out.append(row)
     if out == cur:
         print(f"already up to date (draw {last})")
         return
