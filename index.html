@@ -78,6 +78,31 @@ table.st th:first-child,table.st td:first-child{text-align:left}
 #toTop.show{opacity:1;transform:none;pointer-events:auto}
 #toTop:active{transform:scale(.94)}
 #toTop svg{width:24px;height:24px}
+.acts{width:100%;padding-left:32px;display:flex;gap:6px}
+.grp{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.mini{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.mini.hl{background:#0b7285;border-color:#0b7285;color:#fff;font-weight:600}
+.mini.saved{color:#f08c00;border-color:#f08c00;font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:rgba(20,28,50,.92);color:#fff;font-size:13px;padding:9px 16px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:120;max-width:86vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.bset{display:flex;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.bset:first-child{border-top:0}
+.bset .lab{width:22px}
+.chip{width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:18px;border:0;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
+.chip.done{opacity:.22}
+.chip.done::after{content:"✓";position:absolute;color:#1d2433;font-size:22px}
+.bset.alldone .lab{opacity:.3}
+.sgrp{border-top:1px solid var(--line);padding:10px 0}
+.sgrp:first-child{border-top:0}
+.sgrp .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.srow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:8px 0}
+.srow .foot{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.srow .foot .btns{display:flex;gap:5px}
+.srow .ball{width:30px;height:30px;font-size:13px}
+.srow .ball.miss{opacity:.28}
+.srow .ball.hit{box-shadow:0 0 0 2px #fff,0 0 0 4px #12b886}
+.res{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#f1f3f9;color:var(--mute)}
+.res.win{background:#fff3bf;color:#e67700}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{padding:7px 12px;cursor:pointer}
 .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
@@ -199,12 +224,29 @@ table.st th:first-child,table.st td:first-child{text-align:left}
   <div class="row" style="margin-top:8px"><button class="p" id="recAgain">이 범위에서 뽑기</button></div>
 </div>
 
+<div class="card" id="savedCard">
+  <h2>저장한 번호</h2>
+  <div class="small" id="savedSum" style="margin-bottom:6px"></div>
+  <div id="savedBody"></div>
+</div>
+
 <div class="warn">⚠️ 로또는 매 회차 독립적인 무작위 추첨이라, 과거 통계로 당첨 확률이 높아지지는 않아요. 어떤 조합이든 당첨 확률은 1/8,145,060 으로 같습니다. 재미·참고용으로만 쓰세요.</div>
 </main>
 
 <button id="toTop" aria-label="맨 위로" title="맨 위로">
   <svg viewBox="0 0 24 24" fill="none" stroke="#1d2433" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5.5 11.5 12 5l6.5 6.5"/></svg>
 </button>
+
+<div id="toast"></div>
+
+<div class="pop" id="buy">
+  <div class="pop-card">
+    <div class="pop-head"><h2 id="buyTitle">구매용 번호표</h2><button id="buyClose">닫기 ✕</button></div>
+    <div class="small" style="margin-bottom:8px">동행복권 앱에서 번호를 입력하면서 아래 숫자를 <b>눌러 체크</b>하세요. 다시 누르면 해제돼요. 이 화면이 켜져 있는 동안 화면이 꺼지지 않게 해요(지원 기기).</div>
+    <div id="buyBody"></div>
+    <div class="row" style="margin-top:10px"><button class="p" id="buyCopy">전체 복사</button><button id="buyReset">체크 초기화</button></div>
+  </div>
+</div>
 
 <div class="pop" id="pop">
   <div class="pop-card">
@@ -310,13 +352,56 @@ function sampleSets(m, maxOv){
   return res;
 }
 
+// 다음에 구매할 수 있는 추첨 회차 (토요일 20:00 판매 마감 기준, 기기 시간 사용)
+function nextDraw(){
+  const rows = window.LOTTO_DRAWS || [], last = rows[rows.length-1];
+  if (!last) return {no: draws.length+1, date: null};
+  if (!last.d) return {no: last.no+1, date: null};
+  const [y,m,d] = last.d.split('-').map(Number);
+  let no = last.no+1, dt = new Date(y,m-1,d+7,20,0,0);
+  const now = new Date();
+  while (now > dt){ no++; dt = new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+7,20,0,0); }
+  return {no, date: dt};
+}
+
+// ---------- 복사 · 저장 · 구매용 번호표 ----------
+const shown = {out: [], recOut: []};   // 화면에 보이는 세트(번호 배열)
+const fmtSet = c => c.join(' ');
+const actsHtml = (src,i) => `<div class="acts"><button class="mini" data-act="copy" data-src="${src}" data-i="${i}">복사</button><button class="mini" data-act="save" data-src="${src}" data-i="${i}">☆ 저장</button></div>`;
+const grpHtml = src => `<div class="grp"><button class="mini hl" data-act="buy" data-src="${src}">🧾 구매용 번호표</button><button class="mini" data-act="copyall" data-src="${src}">전체 복사</button><button class="mini" data-act="saveall" data-src="${src}">☆ 전체 저장</button></div>`;
+
+let toastT;
+function toast(msg){ const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(()=>el.classList.remove('on'), 1800); }
+async function copyText(txt, msg){
+  try { await navigator.clipboard.writeText(txt); }
+  catch(e){ const ta = document.createElement('textarea'); ta.value = txt; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(_){} ta.remove(); }
+  toast(msg || '복사했어요');
+}
+
+const SAVE_KEY = 'lotto.saved.v1';
+const loadSaved = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || []; } catch(e){ return []; } };
+const storeSaved = a => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(a)); return true; } catch(e){ return false; } };
+function saveSets(sets, src){
+  const nd = nextDraw(), all = loadSaved(); let added = 0;
+  const entries = sets.filter(Boolean);
+  for (const c of entries){
+    const key = fmtSet(c);
+    if (all.some(x => x.no === nd.no && fmtSet(x.c) === key)) continue;
+    all.push({id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), at: new Date().toISOString(), no: nd.no, c, src}); added++;
+  }
+  if (!storeSaved(all.slice(-300))){ toast('저장하지 못했어요 (브라우저 저장 공간 확인)'); return; }
+  renderSaved();
+  toast(added ? `제${nd.no}회용으로 ${added}세트 저장했어요` : '이미 저장된 번호예요');
+}
+
 function render(sets, label){
+  shown.out = sets.map(r => r.c);
   $('out').innerHTML = sets.map((r,i)=>{
     const g = r.c.map((x,j)=>x-(j?r.c[j-1]:0));
     return `<div class="set"><span class="lab">${'ABCDE'[i]}</span>`+
       r.c.map(n=>`<span class="ball" style="background:${color(n)}">${n}</span>`).join('')+
-      `<div class="gaps">시작 ${g[0]} · 차이값 ${g.slice(1).map(x=>'+'+x).join(' ')} · 끝까지 ${46-r.c[5]}</div></div>`;
-  }).join('') + `<div class="small" style="margin-top:6px">${label}</div>`;
+      `<div class="gaps">시작 ${g[0]} · 차이값 ${g.slice(1).map(x=>'+'+x).join(' ')} · 끝까지 ${46-r.c[5]}</div>${actsHtml('out',i)}</div>`;
+  }).join('') + grpHtml('out') + `<div class="small" style="margin-top:6px">${label}</div>`;
 }
 
 function drawStats(m){
@@ -361,9 +446,9 @@ function renderLatest(){
   const balls = (r, sm) => r.n.map(n=>`<span class="ball${sm?' sm':''}" style="background:${color(n)}">${n}</span>`).join('') +
     (r.b ? `<span class="plus">+</span><span class="ball${sm?' sm':''} bonus" style="background:${color(r.b)}" title="보너스 번호">${r.b}</span>` : '');
   const last = rows[rows.length-1];
-  let nextTxt = '';
-  if (last.d){ const [y,m,dd] = last.d.split('-').map(Number); const nx = new Date(y,m-1,dd+7);
-    nextTxt = `다음 추첨 제${last.no+1}회 · ${nx.getFullYear()}-${String(nx.getMonth()+1).padStart(2,'0')}-${String(nx.getDate()).padStart(2,'0')} (${wd[nx.getDay()]})`; }
+  const nd = nextDraw();
+  const pad = n => String(n).padStart(2,'0');
+  const nextTxt = nd.date ? `다음 추첨 제${nd.no}회 · ${nd.date.getFullYear()}-${pad(nd.date.getMonth()+1)}-${pad(nd.date.getDate())} (${wd[nd.date.getDay()]})` : '';
   let h = `<div class="small"><b style="color:var(--ink);font-size:15px">제${last.no}회</b> · ${fmt(last.d)}</div>`+
           `<div class="lmain">${balls(last,false)}</div>`;
   rows.slice(-5,-1).reverse().forEach(r => { h += `<div class="lrow"><span class="no">제${r.no}회<br>${(r.d||'').slice(5)}</span>${balls(r,true)}</div>`; });
@@ -492,14 +577,15 @@ function recOptions(st){
 }
 function renderRec(r, st, N){
   $('recCard').style.display = '';
-  $('recTitle').textContent = `제${draws.length+1}회 추천 (상위 ${fmtN(N)}개에서 뽑기)`;
+  $('recTitle').textContent = `제${nextDraw().no}회 추천 (상위 ${fmtN(N)}개에서 뽑기)`;
   $('recDesc').innerHTML = `모델 점수가 높은 <b>상위 ${fmtN(N)}개</b>(전체의 ${(N/TOTAL*100).toFixed(1)}%) 조합 중에서 무작위로 5세트를 뽑았어요. 백테스트에서 실제 당첨 조합은 평균적으로 전체에 고르게 흩어져 있었기 때문에, N이 클수록 그냥 무작위에 가까워져요.`;
+  shown.recOut = r.sets.map(x => x.c);
   $('recOut').innerHTML = r.sets.map((x,i)=>{
     const g = x.c.map((v,j)=>v-(j?x.c[j-1]:0));
     return `<div class="set"><span class="lab">${'ABCDE'[i]}</span>`+
       x.c.map(n=>`<span class="ball" style="background:${color(n)}">${n}</span>`).join('')+
-      `<div class="gaps">모델 순위 ${fmtN(x.rank)}번째 (상위 ${(x.rank/TOTAL*100).toFixed(1)}%) · 시작 ${g[0]} 차이값 ${g.slice(1).map(v=>'+'+v).join(' ')}</div></div>`;
-  }).join('') + (r.sets.length < 5 ? `<div class="small" style="margin-top:6px">⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 위의 '세트 간 겹침'을 늘려보세요.</div>` : '');
+      `<div class="gaps">모델 순위 ${fmtN(x.rank)}번째 (상위 ${(x.rank/TOTAL*100).toFixed(1)}%) · 시작 ${g[0]} 차이값 ${g.slice(1).map(v=>'+'+v).join(' ')}</div>${actsHtml('recOut',i)}</div>`;
+  }).join('') + (r.sets.length ? grpHtml('recOut') : '') + (r.sets.length < 5 ? `<div class="small" style="margin-top:6px">⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 위의 '세트 간 겹침'을 늘려보세요.</div>` : '');
 }
 function readN(){
   let n = Math.round(+$('recNum').value);
@@ -541,6 +627,72 @@ $('recAgain').onclick = runRec;
 $('recN').onchange = () => { if ($('recN').value !== 'custom'){ $('recNum').value = $('recN').value; runRec(); } };
 $('recNum').addEventListener('input', () => { const s = $('recN'); if ([...s.options].some(o => o.value==='custom')) s.value = 'custom'; });
 $('recNum').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('recNum').blur(); runRec(); } });
+
+// ---------- 구매용 번호표 ----------
+let wake = null, buySets = [];
+async function openBuy(sets){
+  buySets = sets.filter(Boolean); if (!buySets.length) return;
+  $('buyTitle').textContent = `제${nextDraw().no}회 구매용 번호표`;
+  $('buyBody').innerHTML = buySets.map((c,i)=>`<div class="bset" data-i="${i}"><span class="lab">${'ABCDE'[i]}</span>`+
+    c.map(n=>`<button class="chip" style="background:${color(n)}">${n}</button>`).join('')+`</div>`).join('');
+  $('buy').classList.add('on'); document.body.style.overflow = 'hidden';
+  try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch(e){}
+}
+function closeBuy(){ $('buy').classList.remove('on'); document.body.style.overflow = ''; try{ if (wake){ wake.release(); wake = null; } }catch(e){} }
+$('buyClose').onclick = closeBuy;
+$('buy').addEventListener('click', e => { if (e.target === $('buy')) closeBuy(); });
+$('buyBody').addEventListener('click', e => {
+  const ch = e.target.closest('.chip'); if (!ch) return;
+  ch.classList.toggle('done');
+  const row = ch.closest('.bset'); row.classList.toggle('alldone', [...row.querySelectorAll('.chip')].every(x=>x.classList.contains('done')));
+});
+$('buyReset').onclick = () => document.querySelectorAll('#buyBody .chip.done, #buyBody .bset.alldone').forEach(x => x.classList.remove('done','alldone'));
+$('buyCopy').onclick = () => copyText(buySets.map((c,k)=>`${'ABCDE'[k]}: ${fmtSet(c)}`).join('\n'), '전체 번호를 복사했어요');
+
+// ---------- 저장한 번호 + 당첨 비교 ----------
+function judge(c, win){
+  const m = c.filter(x => win.n.includes(x)).length, bonus = !!win.b && c.includes(win.b);
+  let rank = '';
+  if (m === 6) rank = '1등'; else if (m === 5 && bonus) rank = '2등'; else if (m === 5) rank = '3등'; else if (m === 4) rank = '4등'; else if (m === 3) rank = '5등';
+  return {m, bonus, rank};
+}
+function renderSaved(){
+  const all = loadSaved(), rows = window.LOTTO_DRAWS || [];
+  if (!all.length){ $('savedSum').textContent = ''; $('savedBody').innerHTML = '<div class="small">추천 결과의 \'☆ 저장\'을 누르면 여기에 모이고, 추첨 후 당첨 번호와 자동으로 비교해요. (이 기기의 브라우저에만 저장돼요)</div>'; return; }
+  const groups = {}; all.forEach(x => (groups[x.no] = groups[x.no] || []).push(x));
+  let wins = 0, checked = 0;
+  const html = Object.keys(groups).map(Number).sort((a,b)=>b-a).map(no => {
+    const win = rows[no-1] && rows[no-1].no === no ? rows[no-1] : null;
+    const items = groups[no].slice().sort((a,b)=>a.at<b.at?-1:1);
+    const body = items.map(x => {
+      let res = '';
+      if (win){ const j = judge(x.c, win); checked++; if (j.rank) wins++; res = `<span class="res${j.rank?' win':''}">${j.rank ? j.rank+' ('+j.m+'개'+(j.bonus&&j.m===5?'+보너스':'')+')' : j.m+'개 일치'}</span>`; }
+      const balls = x.c.map(n => `<span class="ball ${win ? (win.n.includes(n) ? 'hit' : (win.b===n ? '' : 'miss')) : ''}" style="background:${color(n)}">${n}</span>`).join('');
+      const t = new Date(x.at), pad = n => String(n).padStart(2,'0');
+      return `<div class="srow">${balls}${res}<div class="foot"><span class="small">저장 ${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}</span><span class="btns"><button class="mini" data-act="scopy" data-id="${x.id}">복사</button><button class="mini" data-act="sdel" data-id="${x.id}">삭제</button></span></div></div>`;
+    }).join('');
+    const nd = nextDraw();
+    const status = win ? `추첨 완료 · 당첨번호 ${win.n.join(' ')} + <b>${win.b||'?'}</b>` : (no === nd.no ? '추첨 전' : '결과 대기 (데이터 업데이트 후 비교)');
+    return `<div class="sgrp"><div class="hd"><b>제${no}회</b><span class="small">${status}</span></div>${body}</div>`;
+  }).join('');
+  $('savedSum').textContent = `총 ${all.length}세트 저장 · 당첨 확인 ${checked}세트 중 5등 이상 ${wins}세트`;
+  $('savedBody').innerHTML = html + `<div class="grp"><button class="mini" data-act="sdelall">저장 목록 전체 삭제</button></div>`;
+}
+
+// ---------- 버튼 이벤트 (복사 · 저장 · 구매표 · 삭제) ----------
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, list = shown[b.dataset.src] || [], i = +b.dataset.i;
+  if (act === 'copy') copyText(fmtSet(list[i]), '번호를 복사했어요');
+  else if (act === 'copyall') copyText(list.map((c,k)=>`${'ABCDE'[k]}: ${fmtSet(c)}`).join('\n'), '전체 번호를 복사했어요');
+  else if (act === 'save'){ saveSets([list[i]], b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
+  else if (act === 'saveall'){ saveSets(list, b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
+  else if (act === 'buy') openBuy(list);
+  else if (act === 'scopy'){ const x = loadSaved().find(v => v.id === b.dataset.id); if (x) copyText(fmtSet(x.c), '번호를 복사했어요'); }
+  else if (act === 'sdel'){ storeSaved(loadSaved().filter(v => v.id !== b.dataset.id)); renderSaved(); }
+  else if (act === 'sdelall'){ if (confirm('저장한 번호를 모두 삭제할까요?')){ storeSaved([]); renderSaved(); } }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBuy(); });
 
 // ---------- 번호 출현표 ----------
 let mapN = 100;
@@ -655,7 +807,7 @@ $('popClose').onclick = closePop;
 $('pop').addEventListener('click', e => { if (e.target === $('pop')) closePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 
-updateMeta(); refresh(); renderMap(); renderLatest();
+updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 // 맨 위로 버튼: 스크롤을 내리면 나타나고, 누르면 부드럽게 맨 위로
