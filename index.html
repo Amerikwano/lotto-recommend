@@ -17,7 +17,8 @@ html[data-theme=dark]{--bg:#0f1218;--card:#1a1f2b;--ink:#e8ebf2;--mute:#98a1b5;-
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:22px;margin:4px 0 2px}
+h1{font-size:22px;margin:4px 0 2px;display:flex;align-items:center;gap:10px}
+h1 .logo{width:34px;height:34px;flex:none;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
 .sub{color:var(--mute);font-size:13px;margin-bottom:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
 h2{font-size:15px;margin:0 0 10px}
@@ -78,6 +79,7 @@ table.st th:first-child,table.st td:first-child{text-align:left}
 .decx span{flex:1}
 #toTop{position:fixed;right:16px;bottom:calc(64px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;border:0;background:var(--card);color:var(--ink);box-shadow:0 2px 12px rgba(20,28,50,.22),0 0 0 1px rgba(20,28,50,.05);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;z-index:40;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .2s ease,transform .2s ease;-webkit-tap-highlight-color:transparent}
 #toTop.show{opacity:1;transform:none;pointer-events:auto}
+html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 #toTop:active{transform:scale(.94)}
 #toTop svg{width:24px;height:24px}
 .acts{width:100%;padding-left:32px;display:flex;gap:6px}
@@ -148,7 +150,7 @@ table.st th:first-child,table.st td:first-child{text-align:left}
   <div class="t">로또 추천</div>
 </div>
 <main>
-<h1>🎱 로또 번호 추천</h1>
+<h1><svg class="logo" viewBox="-135 -135 270 270" aria-hidden="true"><defs><radialGradient id="lb" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#202020"/><stop offset="1" stop-color="#000"/></radialGradient><linearGradient id="lr" gradientUnits="userSpaceOnUse" x1="0" y1="95" x2="0" y2="-95"><stop offset="0" stop-color="#ff8a8a"/><stop offset="1" stop-color="#f03e46"/></linearGradient></defs><circle r="125" fill="url(#lb)" stroke="#fff" stroke-width="6"/><g transform="scale(.82) rotate(27.5)"><path d="M0 95 L0 -95 L-36 -60" fill="none" stroke="url(#lr)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/></g></svg> 로또 번호 추천</h1>
 <div class="sub" id="meta"></div>
 
 <div class="card" id="latest">
@@ -182,7 +184,7 @@ table.st th:first-child,table.st td:first-child{text-align:left}
     </div>
     <button class="p" id="recAgain" style="background:#0ca678;border-color:#0ca678">상위 N개에서 5세트</button>
   </div>
-  <div class="row" style="margin-top:10px"><button id="savedOpen" style="width:100%">📂 저장한 번호 보기 (<span id="savedCnt">0</span>)</button></div>
+  <div class="row" style="margin-top:10px"><button id="savedOpen" style="width:100%">저장한 번호 보기 (<span id="savedCnt">0</span>)</button></div>
   <div id="out" style="margin-top:10px"></div>
 </div>
 
@@ -203,7 +205,7 @@ table.st th:first-child,table.st td:first-child{text-align:left}
   <div class="small" style="margin-bottom:8px">가로는 회차(왼쪽이 오래된 회차, 오른쪽이 최신), 세로는 번호 1~45예요. 칸이 색칠돼 있으면 그 회차에 나온 번호이고, '횟수'는 보이는 범위에서 나온 횟수예요. 표는 좌우·상하로 밀어서 볼 수 있어요.</div>
   <div class="seg" id="mapSeg">
     <button data-n="0">전체</button><button data-n="1000">1000회</button><button data-n="500">500회</button><button data-n="100">100회</button><button data-n="10">10회</button>
-    <button id="heatOpen" style="margin-left:auto;border-color:var(--acc);color:var(--acc);font-weight:600">🔍 전체보기</button>
+    <button id="heatOpen" style="margin-left:auto;border-color:var(--acc);color:var(--acc);font-weight:600">전체보기</button>
   </div>
   <div class="small" id="mapInfo" style="margin:8px 0"></div>
   <div class="map-wrap" id="mapBox"></div>
