@@ -168,6 +168,18 @@ table.st th:first-child,table.st td:first-child{text-align:left}
     <button class="p" id="top">확률 최고 5세트</button>
     <button class="p" id="rnd" style="background:#7048e8;border-color:#7048e8">가중 랜덤 5세트</button>
   </div>
+  <div class="poolbox" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">
+    <div class="small" style="margin-bottom:6px"><b>상위 N개 조합에서 뽑기</b> · 전체 조합 8,145,060개 중 모델 점수 상위 N개 안에서 균등하게 뽑아요. N이 클수록 무작위에 가까워요.</div>
+    <div class="row" style="margin-bottom:8px">
+      <label class="small">상위 N개 (직접 입력)
+        <input type="number" id="recNum" inputmode="numeric" min="5" max="8145060" step="1" value="1000000" style="font:inherit;width:140px;padding:9px 10px;border:1px solid var(--line);border-radius:10px">
+      </label>
+      <label class="small">백테스트 기준값
+        <select id="recN"><option value="custom">백테스트 후 선택 가능</option></select>
+      </label>
+    </div>
+    <button class="p" id="recAgain" style="background:#0ca678;border-color:#0ca678">상위 N개에서 5세트</button>
+  </div>
   <div id="out" style="margin-top:10px"></div>
 </div>
 
@@ -206,22 +218,6 @@ table.st th:first-child,table.st td:first-child{text-align:left}
   </div>
   <div class="small" id="btProg" style="margin-top:8px"></div>
   <div id="btOut"></div>
-</div>
-
-<div class="card" id="recCard">
-  <h2 id="recTitle">다음 회차 추천 (상위 N개 조합에서 뽑기)</h2>
-  <div class="row" style="margin-bottom:8px">
-    <label class="small">상위 N개 (직접 입력)
-      <input type="number" id="recNum" inputmode="numeric" min="5" max="8145060" step="1" value="1000000" style="font:inherit;width:140px;padding:9px 10px;border:1px solid var(--line);border-radius:10px">
-    </label>
-    <label class="small">백테스트 기준값
-      <select id="recN"><option value="custom">백테스트 후 선택 가능</option></select>
-    </label>
-  </div>
-  <div class="small" style="margin-bottom:6px">전체 조합은 8,145,060개예요. 작을수록 모델 점수가 높은 조합만, 클수록 무작위에 가까워져요.</div>
-  <div class="small" style="margin-bottom:6px" id="recDesc"></div>
-  <div id="recOut"><div class="small">N을 입력하고 '이 범위에서 뽑기'를 눌러요.</div></div>
-  <div class="row" style="margin-top:8px"><button class="p" id="recAgain">이 범위에서 뽑기</button></div>
 </div>
 
 <div class="card" id="savedCard">
@@ -365,7 +361,7 @@ function nextDraw(){
 }
 
 // ---------- 복사 · 저장 · 구매용 번호표 ----------
-const shown = {out: [], recOut: []};   // 화면에 보이는 세트(번호 배열)
+const shown = {out: []};   // 화면에 보이는 세트(번호 배열)
 const fmtSet = c => c.join(' ');
 const actsHtml = (src,i) => `<div class="acts"><button class="mini" data-act="copy" data-src="${src}" data-i="${i}">복사</button><button class="mini" data-act="save" data-src="${src}" data-i="${i}">☆ 저장</button></div>`;
 const grpHtml = src => `<div class="grp"><button class="mini hl" data-act="buy" data-src="${src}">🧾 구매용 번호표</button><button class="mini" data-act="copyall" data-src="${src}">전체 복사</button><button class="mini" data-act="saveall" data-src="${src}">☆ 전체 저장</button></div>`;
@@ -400,7 +396,7 @@ function render(sets, label){
     const g = r.c.map((x,j)=>x-(j?r.c[j-1]:0));
     return `<div class="set"><span class="lab">${'ABCDE'[i]}</span>`+
       r.c.map(n=>`<span class="ball" style="background:${color(n)}">${n}</span>`).join('')+
-      `<div class="gaps">시작 ${g[0]} · 차이값 ${g.slice(1).map(x=>'+'+x).join(' ')} · 끝까지 ${46-r.c[5]}</div>${actsHtml('out',i)}</div>`;
+      `<div class="gaps">${r.rank?`모델 순위 ${fmtN(r.rank)}번째 (상위 ${(r.rank/TOTAL*100).toFixed(1)}%) · `:''}시작 ${g[0]} · 차이값 ${g.slice(1).map(x=>'+'+x).join(' ')}${r.rank?'':` · 끝까지 ${46-r.c[5]}`}</div>${actsHtml('out',i)}</div>`;
   }).join('') + grpHtml('out') + `<div class="small" style="margin-top:6px">${label}</div>`;
 }
 
@@ -575,18 +571,6 @@ function recOptions(st){
   return [[.5,'맞춘 순위 중앙값 (과거 당첨의 50%가 이 안)'],[.75,'과거 당첨의 75%가 들어온 순위'],[.9,'과거 당첨의 90%가 들어온 순위'],[.25,'과거 당첨의 25%가 들어온 순위']]
     .map(([p,l]) => ({n: Math.max(1000, st.q(p)), label: `${l} · ${fmtN(st.q(p))}위 이내`}));
 }
-function renderRec(r, st, N){
-  $('recCard').style.display = '';
-  $('recTitle').textContent = `제${nextDraw().no}회 추천 (상위 ${fmtN(N)}개에서 뽑기)`;
-  $('recDesc').innerHTML = `모델 점수가 높은 <b>상위 ${fmtN(N)}개</b>(전체의 ${(N/TOTAL*100).toFixed(1)}%) 조합 중에서 무작위로 5세트를 뽑았어요. 백테스트에서 실제 당첨 조합은 평균적으로 전체에 고르게 흩어져 있었기 때문에, N이 클수록 그냥 무작위에 가까워져요.`;
-  shown.recOut = r.sets.map(x => x.c);
-  $('recOut').innerHTML = r.sets.map((x,i)=>{
-    const g = x.c.map((v,j)=>v-(j?x.c[j-1]:0));
-    return `<div class="set"><span class="lab">${'ABCDE'[i]}</span>`+
-      x.c.map(n=>`<span class="ball" style="background:${color(n)}">${n}</span>`).join('')+
-      `<div class="gaps">모델 순위 ${fmtN(x.rank)}번째 (상위 ${(x.rank/TOTAL*100).toFixed(1)}%) · 시작 ${g[0]} 차이값 ${g.slice(1).map(v=>'+'+v).join(' ')}</div>${actsHtml('recOut',i)}</div>`;
-  }).join('') + (r.sets.length ? grpHtml('recOut') : '') + (r.sets.length < 5 ? `<div class="small" style="margin-top:6px">⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 위의 '세트 간 겹침'을 늘려보세요.</div>` : '');
-}
 function readN(){
   let n = Math.round(+$('recNum').value);
   if (!isFinite(n) || n < 5) n = 5;
@@ -598,8 +582,9 @@ function runRec(){
   const N = readN();
   const b = $('recAgain'); b.disabled = true; b.textContent = '계산 중…';
   setTimeout(() => {
-    renderRec(makeRecommendation(N, +$('ov').value), recState, N);
-    b.disabled = false; b.textContent = '이 범위에서 뽑기';
+    const r = makeRecommendation(N, +$('ov').value);
+    render(r.sets, `제${nextDraw().no}회 · 모델 점수 상위 <b>${fmtN(N)}개</b>(전체의 ${(N/TOTAL*100).toFixed(1)}%) 조합 중 무작위 추출.`+(r.sets.length<5?`<br>⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 '세트 간 겹침'을 늘려보세요.`:''));
+    b.disabled = false; b.textContent = '상위 N개에서 5세트';
   }, 20);
 }
 
@@ -613,13 +598,12 @@ $('bt').onclick = async () => {
   $('btStop').style.display = 'none'; b.disabled = false;
   if (btRows.length >= 5){
     const st = btStats(btRows); renderBt(st, secs);
-    $('btProg').textContent += ' · 추천 계산 중…'; await tick();
-    recState = st;
+        recState = st;
     const opts = recOptions(st);
     $('recN').innerHTML = opts.map((o,i)=>`<option value="${o.n}"${i===0?' selected':''}>${o.label}</option>`).join('') + '<option value="custom">직접 입력한 값</option>';
     $('recNum').value = opts[0].n;
-    runRec();
-    $('btProg').textContent = $('btProg').textContent.replace(' · 추천 계산 중…','');
+    toast('백테스트 기준값을 번호 뽑기에 반영했어요');
+    $('btOut').insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:10px"><button class="p" data-act="poolgo" style="background:#0ca678;border-color:#0ca678">중앙값 ${fmtN(opts[0].n)}위 이내에서 번호 뽑기</button></div>`);
   }
 };
 $('btStop').onclick = () => { btStop = true; };
@@ -688,6 +672,7 @@ document.addEventListener('click', e => {
   else if (act === 'save'){ saveSets([list[i]], b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'saveall'){ saveSets(list, b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'buy') openBuy(list);
+  else if (act === 'poolgo'){ $('range').closest('.card').scrollIntoView({behavior:'smooth',block:'start'}); runRec(); }
   else if (act === 'scopy'){ const x = loadSaved().find(v => v.id === b.dataset.id); if (x) copyText(fmtSet(x.c), '번호를 복사했어요'); }
   else if (act === 'sdel'){ storeSaved(loadSaved().filter(v => v.id !== b.dataset.id)); renderSaved(); }
   else if (act === 'sdelall'){ if (confirm('저장한 번호를 모두 삭제할까요?')){ storeSaved([]); renderSaved(); } }
