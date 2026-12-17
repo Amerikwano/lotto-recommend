@@ -39,7 +39,13 @@ button.p:disabled{opacity:.5}
 .small{font-size:12px;color:var(--mute)}
 .hbar{display:flex;align-items:center;gap:8px;font-size:12px;margin:2px 0}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
-.hbar span.b{background:#12b886;height:12px;border-radius:3px}
+.hbar{height:20px;margin:0}
+.hbar span.k{flex:none}
+.hbar .trk{flex:1;position:relative;height:12px}
+.hbar span.b{background:#12b886;height:12px;border-radius:3px;display:block}
+.hbar .cnt{width:36px;flex:none}
+.gwrap{position:relative}
+.gth{position:absolute;top:0;left:42px;right:44px;width:calc(100% - 86px);height:100%;pointer-events:none;overflow:visible}
 .warn{font-size:12px;color:var(--mute);background:var(--warnbg);border:1px solid var(--warnline);border-radius:10px;padding:10px 12px}
 .map-wrap{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:8px;-webkit-overflow-scrolling:touch}
 table.map{border-collapse:separate;border-spacing:0;font-size:9px;text-align:center}
@@ -204,7 +210,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 
 <div class="card">
   <h2>작은 번호 → 다음 번호 차이값 분포</h2>
-  <div class="small" style="margin-bottom:6px">한 회차 6개 번호를 정렬해 이웃한 번호끼리의 차이를 센 결과 (5개 차이값 합산)</div>
+  <div class="small" style="margin-bottom:6px">한 회차 6개 번호를 정렬해 이웃한 번호끼리의 차이를 센 결과 (5개 차이값 합산). 빨간 점선은 이론 곡선이에요.</div>
   <div id="gapHist"></div>
 </div>
 
@@ -430,12 +436,16 @@ function drawStats(m){
   const order = m.freq.map((c,n)=>[n,c]).slice(1).sort((a,b)=>b[1]-a[1]);
   $('freqNote').textContent = `많이 나온 번호 ${order.slice(0,5).map(x=>x[0]).join(', ')} · 적게 나온 번호 ${order.slice(-5).map(x=>x[0]).join(', ')} (이상적 기대치 ${(100/45).toFixed(2)}%)`;
   const tot = new Array(N+1).fill(0);
-  m.gaps.slice(1).forEach(g => g.forEach((c,k)=>tot[k]+=c));
-  const gm = Math.max(...tot.slice(1,21));
-  let h = '';
-  for (let k=1;k<=20;k++) h += `<div class="hbar"><span class="k">+${k}</span><span class="b" style="width:${tot[k]/gm*70}%"></span><span class="small">${tot[k]}</span></div>`;
+  m.gaps.slice(1,6).forEach(g => g.forEach((c,k)=>tot[k]+=c));   // 이웃한 번호 사이 5개 차이값만
+  const th = k => m.T*(45-k)*comb2(44-k,4)/comb2(45,6);              // 이론 곡선: 완전 무작위일 때 기대 횟수
+  const gm = Math.max(...tot.slice(1,21), th(1));
+  const RH = 20, W = 80;
+  let h = '<div class="gwrap">';
+  for (let k=1;k<=20;k++) h += `<div class="hbar"><span class="k">+${k}</span><span class="trk"><span class="b" style="width:${tot[k]/gm*W}%"></span></span><span class="small cnt">${tot[k]}</span></div>`;
+  const pts = Array.from({length:20},(_,i)=>`${(th(i+1)/gm*W).toFixed(2)},${i*RH+RH/2}`).join(' ');
+  h += `<svg class="gth" viewBox="0 0 100 ${20*RH}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#f03e46" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div>`;
   const rest = tot.slice(21).reduce((a,b)=>a+b,0);
-  h += `<div class="small">+21 이상: ${rest}회</div>`;
+  h += `<div class="small" style="margin-top:4px">+21 이상: ${rest}회 · <span style="color:#f03e46;font-weight:700">- - -</span> 이론 곡선(완전 무작위일 때 기대 횟수)</div>`;
   $('gapHist').innerHTML = h;
 }
 
