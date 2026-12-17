@@ -39,6 +39,7 @@ button.p:disabled{opacity:.5}
 .small{font-size:12px;color:var(--mute)}
 .hbar{display:flex;align-items:center;gap:8px;font-size:12px;margin:2px 0}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
+#out{scroll-margin-top:12px}
 .meth{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
 .meth .mt{margin-bottom:8px;line-height:1.4}
 .meth .mt .small{display:block}
@@ -441,6 +442,7 @@ function render(sets, label){
       r.c.map(n=>`<span class="ball" style="background:${color(n)}">${n}</span>`).join('')+
       `<div class="gaps">${r.rank?`모델 순위 ${fmtN(r.rank)}번째 (상위 ${(r.rank/TOTAL*100).toFixed(1)}%) · `:''}시작 ${g[0]} · 차이값 ${g.slice(1).map(x=>'+'+x).join(' ')}${r.rank?'':` · 끝까지 ${46-r.c[5]}`}</div>${actsHtml('out',i)}</div>`;
   }).join('') + grpHtml('out') + `<div class="small" style="margin-top:6px">${label}</div>`;
+  $('out').scrollIntoView({behavior:'smooth', block:'start'});   // 결과 위치로 이동
 }
 
 function drawStats(m){
