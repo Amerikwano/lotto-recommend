@@ -39,6 +39,9 @@ button.p:disabled{opacity:.5}
 .small{font-size:12px;color:var(--mute)}
 .hbar{display:flex;align-items:center;gap:8px;font-size:12px;margin:2px 0}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
+.meth{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+.meth .mt{margin-bottom:8px;line-height:1.4}
+.meth .mt .small{display:block}
 .hbar{height:20px;margin:0}
 .hbar span.k{flex:none}
 .hbar .trk{flex:1;position:relative;height:12px}
@@ -181,30 +184,36 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
       <select id="ov"><option value="2">최대 2개</option><option value="3" selected>최대 3개</option><option value="4">최대 4개</option></select>
     </label>
   </div>
-  <div class="row" style="margin-top:10px">
-    <button class="p" id="top">확률 최고 5세트</button>
-    <button class="p" id="rnd" style="background:#7048e8;border-color:#7048e8">가중 랜덤 5세트</button>
-    <button class="p" id="dfc" style="background:#e8590c;border-color:#e8590c">부족한 차이 채우기 5세트</button>
+  <div class="meth">
+    <div class="mt"><b>① 확률로 뽑기</b><span class="small"> 번호 출현 확률 × 차이값 확률</span></div>
+    <div class="row">
+      <button class="p" id="top">확률 최고 5세트</button>
+      <button class="p" id="rnd" style="background:#7048e8;border-color:#7048e8">가중 랜덤 5세트</button>
+    </div>
   </div>
-  <div class="row" style="margin-top:8px">
-    <label class="small">부족한 차이 : 이론 곡선 섞는 비율
-      <select id="mixA"><option value="0.7" selected>부족분 70 : 곡선 30</option><option value="0.5">부족분 50 : 곡선 50</option><option value="0.3">부족분 30 : 곡선 70</option></select>
-    </label>
+  <div class="meth">
+    <div class="mt"><b>② 부족한 차이 채우기</b><span class="small"> 이론 곡선보다 덜 나온 차이를 우선 사용</span></div>
+    <div class="row">
+      <label class="small">섞는 비율
+        <select id="mixA"><option value="0.7" selected>부족분 70 : 곡선 30</option><option value="0.5">부족분 50 : 곡선 50</option><option value="0.3">부족분 30 : 곡선 70</option></select>
+      </label>
+      <button class="p" id="dfc" style="background:#e8590c;border-color:#e8590c">5세트 뽑기</button>
+    </div>
   </div>
-  <div class="poolbox" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">
-    <div class="small" style="margin-bottom:6px"><b>상위 N개 조합에서 뽑기</b> · 전체 조합 8,145,060개 중 모델 점수 상위 N개 안에서 균등하게 뽑아요. N이 클수록 무작위에 가까워요.</div>
-    <div class="row" style="margin-bottom:8px">
+  <div class="meth">
+    <div class="mt"><b>③ 상위 N개 조합에서 뽑기</b><span class="small"> 전체 8,145,060개 중 모델 점수 상위 N개 안에서 균등하게. N이 클수록 무작위에 가까워요.</span></div>
+    <div class="row">
       <label class="small">상위 N개 (직접 입력)
         <input type="number" id="recNum" inputmode="numeric" min="5" max="8145060" step="1" value="1000000" style="font:inherit;width:140px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)">
       </label>
       <label class="small" id="recNLab" style="display:none">백테스트 기준값
         <select id="recN"><option value="custom">백테스트 후 선택 가능</option></select>
       </label>
+      <button class="p" id="recAgain" style="background:#0ca678;border-color:#0ca678">5세트 뽑기</button>
     </div>
-    <button class="p" id="recAgain" style="background:#0ca678;border-color:#0ca678">상위 N개에서 5세트</button>
   </div>
-  <div class="row" style="margin-top:10px"><button id="savedOpen" style="width:100%">저장한 번호 보기 (<span id="savedCnt">0</span>)</button></div>
   <div id="out" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:10px"><button id="savedOpen" style="width:100%">저장한 번호 보기 (<span id="savedCnt">0</span>)</button></div>
 </div>
 
 <div class="card">
@@ -659,7 +668,7 @@ function runRec(){
   setTimeout(() => {
     const r = makeRecommendation(N, +$('ov').value);
     render(r.sets, `제${nextDraw().no}회 · 모델 점수 상위 <b>${fmtN(N)}개</b>(전체의 ${(N/TOTAL*100).toFixed(1)}%) 조합 중 무작위 추출.`+(r.sets.length<5?`<br>⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 '세트 간 겹침'을 늘려보세요.`:''));
-    b.disabled = false; b.textContent = '상위 N개에서 5세트';
+    b.disabled = false; b.textContent = '5세트 뽑기';
   }, 20);
 }
 
