@@ -121,6 +121,10 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 .bset{display:flex;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .bset:first-child{border-top:0}
 .bset .lab{width:22px}
+.bset.p7{gap:4px}
+.bset.p7 .chip{width:38px;height:38px;font-size:16px;padding:0;white-space:nowrap}
+@media (max-width:380px){.bset.p7{gap:3px}.bset.p7 .lab{width:16px}.bset.p7 .chip{width:34px;height:34px;font-size:15px}.bset.p7 .chip:first-of-type{width:42px}}
+.bset.p7 .chip:first-of-type{width:46px;border-radius:19px}
 .chip{width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:18px;border:0;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent}
 .chip.done{opacity:.22}
 .chip.done::after{content:"✓";position:absolute;color:#1d2433;font-size:22px}
@@ -340,7 +344,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 <div class="pop" id="buy">
   <div class="pop-card">
     <div class="pop-head"><h2 id="buyTitle">구매용 번호표</h2><button id="buyClose">닫기 ✕</button></div>
-    <div class="small" style="margin-bottom:8px">동행복권 앱에서 번호를 입력하면서 아래 숫자를 <b>눌러 체크</b>하세요. 다시 누르면 해제돼요. 이 화면이 켜져 있는 동안 화면이 꺼지지 않게 해요(지원 기기).</div>
+    <div class="small" id="buyDesc" style="margin-bottom:8px">동행복권 앱에서 번호를 입력하면서 아래 숫자를 <b>눌러 체크</b>하세요. 다시 누르면 해제돼요. 이 화면이 켜져 있는 동안 화면이 꺼지지 않게 해요(지원 기기).</div>
     <div id="buyBody"></div>
     <div class="row" style="margin-top:10px"><button class="p" id="buyCopy">전체 복사</button><button id="buyReset">체크 초기화</button></div>
   </div>
@@ -788,8 +792,20 @@ $('recNum').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.prevent
 
 // ---------- 구매용 번호표 ----------
 let wake = null, buySets = [];
+let buyTexts = null;   // 연금복권이면 복사용 문장 목록
+const BUY_DESC = '동행복권 앱에서 번호를 입력하면서 아래 숫자를 <b>눌러 체크</b>하세요. 다시 누르면 해제돼요. 이 화면이 켜져 있는 동안 화면이 꺼지지 않게 해요(지원 기기).';
+async function openBuy720(sets){
+  const list = sets.filter(Boolean); if (!list.length) return;
+  buySets = list; buyTexts = list.map(pFmt);
+  $('buyTitle').textContent = `제${nextPension().no}회 연금복권 구매용 번호표`;
+  $('buyDesc').innerHTML = '동행복권 앱에서 <b>조를 고르고 숫자를 입력</b>하면서 아래 칩을 눌러 체크하세요. 다시 누르면 해제돼요. 이 화면이 켜져 있는 동안 화면이 꺼지지 않게 해요(지원 기기).';
+  $('buyBody').innerHTML = list.map((r,i)=>`<div class="bset p7" data-i="${i}"><span class="lab">${'ABCDE'[i]}</span><button class="chip" style="background:#f59f00">${r.g}조</button>`+r.n.map(n=>`<button class="chip" style="background:#5c6577">${n}</button>`).join('')+`</div>`).join('');
+  $('buy').classList.add('on'); document.body.style.overflow = 'hidden';
+  try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch(e){}
+}
 async function openBuy(sets){
   buySets = sets.filter(Boolean); if (!buySets.length) return;
+  buyTexts = null; $('buyDesc').innerHTML = BUY_DESC;
   $('buyTitle').textContent = `제${nextDraw().no}회 구매용 번호표`;
   $('buyBody').innerHTML = buySets.map((c,i)=>`<div class="bset" data-i="${i}"><span class="lab">${'ABCDE'[i]}</span>`+
     c.map(n=>`<button class="chip" style="background:${color(n)}">${n}</button>`).join('')+`</div>`).join('');
@@ -805,7 +821,7 @@ $('buyBody').addEventListener('click', e => {
   const row = ch.closest('.bset'); row.classList.toggle('alldone', [...row.querySelectorAll('.chip')].every(x=>x.classList.contains('done')));
 });
 $('buyReset').onclick = () => document.querySelectorAll('#buyBody .chip.done, #buyBody .bset.alldone').forEach(x => x.classList.remove('done','alldone'));
-$('buyCopy').onclick = () => copyText(buySets.map((c,k)=>`${'ABCDE'[k]}: ${fmtSet(c)}`).join('\n'), '전체 번호를 복사했어요');
+$('buyCopy').onclick = () => buyTexts ? copyText(buyTexts.map((t,k)=>`${'ABCDE'[k]}: ${t}`).join('\n'), '전체 번호를 복사했어요') : copyText(buySets.map((c,k)=>`${'ABCDE'[k]}: ${fmtSet(c)}`).join('\n'), '전체 번호를 복사했어요');
 
 // ---------- 연금복권720+ 탭 ----------
 const PD = window.PENSION_DRAWS || [];
@@ -834,7 +850,7 @@ function pSetHtml(sets, label){
   shown.pen = sets.map(pFmt); shown.penObj = sets;
   $('pOut').innerHTML = sets.map((r,i) => `<div class="set ps"><span class="lab">${'ABCDE'[i]}</span><span class="pbal g">${r.g}조</span>` + r.n.map(x => `<span class="pbal">${x}</span>`).join('') +
     `<div class="acts"><button class="mini" data-act="pcopy" data-i="${i}">복사</button><button class="mini" data-act="psave" data-i="${i}">☆ 저장</button></div></div>`).join('') +
-    `<div class="grp"><button class="mini" data-act="pcopyall">전체 복사</button><button class="mini" data-act="psaveall">☆ 전체 저장</button></div><div class="small" style="margin-top:6px">${label}</div>`;
+    `<div class="grp"><button class="mini hl" data-act="pbuy">🧾 구매용 번호표</button><button class="mini" data-act="pcopyall">전체 복사</button><button class="mini" data-act="psaveall">☆ 전체 저장</button></div><div class="small" style="margin-top:6px">${label}</div>`;
   $('pOut').scrollIntoView({behavior:'smooth', block:'start'});
 }
 function pTopSets(m){   // 조·자리별 확률의 로그 합이 큰 순서로(빔 탐색), 서로 7칸 중 최대 4칸만 같게
@@ -1000,6 +1016,7 @@ document.addEventListener('click', e => {
   else if (act === 'save'){ saveSets([list[i]], b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'saveall'){ saveSets(list, b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'buy') openBuy(list);
+  else if (act === 'pbuy') openBuy720(shown.penObj || []);
   else if (act === 'psave'){ savePSets([(shown.penObj||[])[i]]); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'psaveall'){ savePSets(shown.penObj || []); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'pscopy'){ const x = loadPSaved().find(v => v.id === b.dataset.id); if (x) copyText(`${x.g}조 ${x.n.join('')}`, '번호를 복사했어요'); }
