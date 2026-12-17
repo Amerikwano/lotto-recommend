@@ -23,7 +23,7 @@ GitHub Pages 는 서버 코드를 못 돌려서, 아래 중 하나로 API 를 �
 **B. Render** (무료지만 한동안 안 쓰면 잠들었다가 첫 호출이 느려요)
 1. render.com 에서 `New → Blueprint` 로 이 저장소를 연결하면 `render.yaml` 대로 만들어져요.
 
-**C. 직접 서버/Docker**: `docker build -t leafy-api . && docker run -p 8787:8787 -e API_KEY=내키 leafy-api`
+**C. 직접 서버/Docker**: `docker build -f api/Dockerfile -t leafy-api . && docker run -p 8787:8787 -e API_KEY=내키 leafy-api`
 
 ### 공개할 때 보호 장치 (환경변수)
 
