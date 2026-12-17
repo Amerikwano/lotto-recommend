@@ -17,7 +17,9 @@ html[data-theme=dark]{--bg:#0f1218;--card:#1a1f2b;--ink:#e8ebf2;--mute:#98a1b5;-
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 input,select,textarea{font-size:16px !important}
-body{overflow-x:hidden}
+html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
+body{touch-action:pan-y}
+.map-wrap,.rlist,.pop-card,.heat-wrap{touch-action:pan-x pan-y}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
 h1{font-size:22px;margin:4px 0 2px;display:flex;align-items:center;gap:10px}
@@ -243,6 +245,11 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 <div class="card">
   <h2>순위 백테스트 (해당 회차 제외 → 몇 번째에 맞추나)</h2>
   <div class="small" style="margin-bottom:8px">회차 하나를 뺀 <b>나머지 모든 당첨번호</b>로 번호·차이값 확률 모델을 만들고, 가능한 8,145,060개 조합을 점수순으로 줄 세웠을 때 <b>빼놓은 실제 당첨 조합이 몇 번째</b>에 오는지 기록해요. 무작위라면 평균 약 4,072,530번째(상위 50%)예요.</div>
+  <div class="row" style="margin-bottom:8px">
+    <label class="small">검증할 방식
+      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ③ 상위 N개)</option><option value="deficit">부족한 차이 채우기 (②)</option></select>
+    </label>
+  </div>
   <div class="row">
     <label class="small">검증 회차 수
       <select id="btn"><option value="10">최근 10회</option><option value="50">최근 50회</option><option value="100" selected>최근 100회</option><option value="200">최근 200회</option><option value="500">최근 500회</option><option value="0">전체 회차</option></select>
@@ -570,7 +577,25 @@ function enumerate(m, cb){
 let btRows = [], btStop = false;
 const tick = () => new Promise(r => setTimeout(r));
 
-async function runRankBacktest(n, onProg){
+// 부족한 차이 채우기 모델: 가중치 = α×(부족분 비율) + (1-α)×(이론 곡선 비율) 을 확률로 보고, 조합 점수 = Σ log 확률
+function deficitModelFrom(c, alpha){
+  const T = c.T, tot = comb2(45,6), obsG = new Array(N+2).fill(0);
+  for (let i=1;i<=5;i++) c.gaps[i].forEach((v,k)=>{ obsG[k] += v; });
+  const EPS = 1e-9, mk = () => new Float64Array(N+2).fill(Math.log(EPS));
+  const mix = (e, o) => {
+    let sd = 0, se = 0;
+    for (let v=1; v<=40; v++){ sd += Math.max(0, e[v]-o[v]); se += e[v]; }
+    return v => alpha*(sd>0 ? Math.max(0,e[v]-o[v])/sd : 0) + (1-alpha)*e[v]/se + EPS;
+  };
+  const eG = [], eF = [], oF = c.gaps[0];
+  for (let v=1; v<=40; v++){ eG[v] = T*(45-v)*comb2(44-v,4)/tot; eF[v] = T*comb2(45-v,5)/tot; }
+  const pG = mix(eG, obsG), pF = mix(eF, oF);
+  const lg0 = mk(), lgk = mk();
+  for (let v=1; v<=40; v++){ lg0[v] = Math.log(pF(v)); lgk[v] = Math.log(pG(v)); }
+  return {lnum: new Float64Array(N+2), lgap: [lg0, lgk, lgk, lgk, lgk, lgk, new Float64Array(N+2)]};
+}
+
+async function runRankBacktest(n, onProg, method='prob', alpha=0.7){
   const D = draws.length, base = countsOf(draws), start = D - n;
   btRows = []; btStop = false;
   const t0 = performance.now(); let tLast = t0;
@@ -578,7 +603,7 @@ async function runRankBacktest(n, onProg){
     const d = draws[k];
     const f = base.freq.slice(), g = base.gaps.map(x=>x.slice());   // 해당 회차를 뺀 나머지로 학습
     let prev = 0; d.forEach((x,i)=>{ f[x]--; g[i][x-prev]--; prev = x; }); g[6][N+1-prev]--;
-    const m = modelFrom({freq:f, gaps:g, T:D-1});
+    const m = method === 'deficit' ? deficitModelFrom({freq:f, gaps:g, T:D-1}, alpha) : modelFrom({freq:f, gaps:g, T:D-1});
     btRows.push({no:k+1, rank: rankOf(m, scoreOf(m, d))});
     if (performance.now() - tLast > 120){ tLast = performance.now(); onProg(btRows.length, n, performance.now()-t0); await tick(); }
   }
@@ -676,15 +701,19 @@ function runRec(){
 
 $('bt').onclick = async () => {
   const b = $('bt'); b.disabled = true; $('btStop').style.display = ''; $('btOut').innerHTML = '';
-  const sel = +$('btn').value, n = Math.min(sel || draws.length, draws.length - 50);
+  const sel = +$('btn').value, n = Math.min(sel || draws.length, draws.length - 50), method = $('btMethod').value, alpha = +$('mixA').value;
   const t0 = performance.now();
-  await runRankBacktest(n, (i,tt,ms)=>{ const eta = ms/i*(tt-i)/1000; $('btProg').textContent = `계산 중… ${i}/${tt}회차 (남은 시간 약 ${Math.ceil(eta)}초)`; });
+  await runRankBacktest(n, (i,tt,ms)=>{ const eta = ms/i*(tt-i)/1000; $('btProg').textContent = `계산 중… ${i}/${tt}회차 (남은 시간 약 ${Math.ceil(eta)}초)`; }, method, alpha);
   const secs = (performance.now()-t0)/1000;
   $('btProg').textContent = btStop ? `중지됨 (${btRows.length}회차까지 기록)` : `완료 (${secs.toFixed(1)}초)`;
   $('btStop').style.display = 'none'; b.disabled = false;
   if (btRows.length >= 5){
     const st = btStats(btRows); renderBt(st, secs);
-        recState = st;
+    if (method === 'deficit'){
+      $('btOut').insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">부족한 차이 채우기</b> (부족분 ${Math.round(alpha*100)} : 곡선 ${Math.round((1-alpha)*100)}) 방식으로 같은 검증을 했어요. 조합 점수는 첫 번호와 5개 차이값의 혼합 확률로 계산했어요.</div>`);
+      return;
+    }
+    recState = st;
     const opts = recOptions(st);
     $('recN').innerHTML = opts.map((o,i)=>`<option value="${o.n}"${i===0?' selected':''}>${o.label}</option>`).join('') + '<option value="custom">직접 입력한 값</option>';
     $('recNum').value = opts[0].n; $('recNLab').style.display = '';
