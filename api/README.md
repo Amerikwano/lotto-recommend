@@ -1,0 +1,61 @@
+# Leafy Lucky REST API
+
+로또 6/45 · 연금복권720+ 추천/조회/당첨확인 API. 의존성 없이 Node 18+ 만 있으면 돼요.
+
+```bash
+node api/server.js            # http://localhost:8787  (PORT=9000 로 포트 변경)
+```
+
+- 데이터는 `data/draws.json`, `data/pension720.json` 을 읽고, 파일이 바뀌면 다시 읽어요(매주 자동 갱신 데이터를 그대로 사용).
+- 응답은 JSON, CORS 허용. `?pretty` 를 붙이면 들여쓰기해서 보여줘요.
+- `seed` 를 주면 같은 요청이 같은 결과를 돌려줘요(`prob` 방식은 원래 결정적).
+- GitHub Pages 는 서버 코드를 못 돌려서 이 API 는 따로 실행/배포해야 해요(아무 Node 호스팅, 또는 `docker build -f api/Dockerfile -t leafy-api . && docker run -p 8787:8787 leafy-api`).
+- 인증·요청 제한은 없어요. 공개로 배포한다면 앞단에서 제한을 거세요.
+
+## 로또 6/45
+
+| 메서드·경로 | 설명 |
+|---|---|
+| `GET /api/lotto/latest` | 최신 회차 당첨번호와 다음 추첨 회차·일시 |
+| `GET /api/lotto/next` | 다음 추첨 회차(토 20:00 마감 기준, 서버 시간) |
+| `GET /api/lotto/draws?from=&to=&limit=` | 회차 목록(기본 최근 50개, 최대 2000) |
+| `GET /api/lotto/draws/{round}` | 한 회차 |
+| `GET /api/lotto/stats?range=0` | 번호별 출현 횟수, 차이값 분포와 이론 곡선 |
+| `GET /api/lotto/recommend` | 번호 추천 (아래) |
+| `POST /api/lotto/check` | `{"numbers":[...6개],"round":1254}` → 몇 등인지 (round 생략 시 최신) |
+
+### `GET /api/lotto/recommend`
+
+| 파라미터 | 기본 | 설명 |
+|---|---|---|
+| `method` | `prob` | `prob` 확률 최고 순 · `random` 가중 랜덤 · `deficit` 부족한 차이 채우기 · `pool` 상위 N개 조합에서 균등 추출 |
+| `count` | 5 | 세트 수 1~10 |
+| `overlap` | 3 | 세트끼리 겹칠 수 있는 최대 번호 수 0~5 |
+| `range` | 0 | 최근 N회만 분석(0=전체). `pool` 은 항상 전체 회차 |
+| `mix` | 0.7 | `deficit`·`pool(model=deficit)` 의 부족분 비율(0~1, 나머지는 이론 곡선) |
+| `n` | 1000000 | `pool` 의 상위 N개(5~8,145,060) |
+| `model` | `prob` | `pool` 의 점수 모델 `prob` / `deficit` |
+| `seed` | - | 난수 시드 |
+
+```bash
+curl 'localhost:8787/api/lotto/recommend?method=deficit&count=3&seed=1&pretty'
+curl 'localhost:8787/api/lotto/recommend?method=pool&n=100000'
+curl -X POST localhost:8787/api/lotto/check -H 'Content-Type: application/json' -d '{"numbers":[24,33,36,39,41,43],"round":1254}'
+```
+
+각 세트는 `numbers`, `gaps`(차이값), `score`, 그리고 `pool` 이면 `modelRank`(전체 8,145,060개 중 모델 순위)를 담아요.
+
+## 연금복권720+
+
+| 메서드·경로 | 설명 |
+|---|---|
+| `GET /api/pension/latest` | 최신 회차(조, 6자리, 보너스)와 다음 추첨(목 19:05) |
+| `GET /api/pension/draws?from=&to=&limit=` · `/draws/{round}` | 회차 조회 |
+| `GET /api/pension/recommend?method=top\|random&count=5&range=0&seed=` | 조+6자리 추천(최대 5세트) |
+| `POST /api/pension/check` | `{"group":4,"digits":"408182","round":345}` → 1~7등·보너스 판정 |
+
+## 오류
+
+잘못된 파라미터 400, 없는 회차·주소 404, 지원 안 하는 메서드 405. 본문은 `{"error":"..."}` 예요.
+
+> 추첨은 매 회차 독립적인 무작위라 어떤 번호든 당첨 확률은 같아요. 추천은 재미·참고용이에요.

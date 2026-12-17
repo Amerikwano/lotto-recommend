@@ -16,3 +16,7 @@
 - `data/draws.js|json` 회차별 당첨번호 (자동 갱신)
 - `scripts/update.py` 데이터 갱신
 - `sw.js`, `manifest.webmanifest`, `icons/` PWA
+
+## REST API
+
+추천·조회·당첨확인을 JSON 으로 받는 API 가 `api/` 에 있어요. 실행법과 엔드포인트는 [api/README.md](api/README.md) 를 보세요.
