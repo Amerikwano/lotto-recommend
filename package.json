@@ -1,6 +1,6 @@
 {
   "name": "leafy-lucky",
   "private": true,
-  "scripts": { "api": "node api/server.js" },
+  "scripts": { "api": "node api/_lib/server.js" },
   "engines": { "node": ">=18" }
 }

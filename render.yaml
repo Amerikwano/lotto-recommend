@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: leafy-lucky-api
+    runtime: node
+    plan: free
+    startCommand: node api/_lib/server.js
+    healthCheckPath: /health

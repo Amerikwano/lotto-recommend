@@ -4,4 +4,4 @@ COPY api ./api
 COPY data ./data
 ENV PORT=8787
 EXPOSE 8787
-CMD ["node", "api/server.js"]
+CMD ["node", "api/_lib/server.js"]

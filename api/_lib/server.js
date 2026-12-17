@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 // Leafy Lucky 로또/연금복권 추천 REST API (의존성 없음, Node 18+)
-//   실행: node api/server.js          (PORT 환경변수, 기본 8787)
+//   실행: node api/_lib/server.js     (PORT 환경변수, 기본 8787)
+//   환경변수: API_KEY(설정하면 /api/* 에 X-API-Key 헤더 필요), RATE_LIMIT(IP당 분당 요청 점수, 기본 60, 0=끔), CORS_ORIGIN(기본 *)
 // 데이터는 ../data/draws.json, ../data/pension720.json 을 읽고 파일이 바뀌면 자동으로 다시 읽는다.
 'use strict';
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const DATA = path.join(__dirname, '..', 'data');
+const DATA = path.join(__dirname, '..', '..', 'data');
 const N = 45, TOTAL = 8145060;
+const API_KEY = process.env.API_KEY || '';
+const RATE_LIMIT = process.env.RATE_LIMIT === undefined ? 60 : +process.env.RATE_LIMIT;
+const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 const DISCLAIMER = '추첨은 매 회차 독립적인 무작위라 어떤 번호든 당첨 확률은 같습니다. 추천은 재미·참고용입니다.';
 
 // ---------- 데이터 로딩 (파일 수정시간이 바뀌면 다시 읽음) ----------
@@ -361,8 +365,19 @@ route('POST', /^\/api\/pension\/check$/, (q, m, body) => {
 
 function send(res, status, obj, pretty){
   const body = JSON.stringify(obj, null, pretty ? 2 : 0);
-  res.writeHead(status, {'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Cache-Control': 'no-store'});
+  res.writeHead(status, {'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': CORS_ORIGIN, 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-API-Key', 'Cache-Control': 'no-store'});
   res.end(body);
+}
+// ---------- 공개용 보호: 요청 제한(메모리, 서버 한 대 기준) + 선택적 API 키 ----------
+const hits = new Map();
+function limited(req, cost){
+  if (!RATE_LIMIT) return 0;
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const now = Date.now(), h = hits.get(ip) || {t: now, n: 0};
+  if (now - h.t > 60000){ h.t = now; h.n = 0; }
+  h.n += cost; hits.set(ip, h);
+  if (hits.size > 5000) for (const [k, v] of hits) if (now - v.t > 60000) hits.delete(k);
+  return h.n > RATE_LIMIT ? Math.ceil((h.t + 60000 - now) / 1000) : 0;
 }
 const server = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') return send(res, 204, {});
@@ -372,6 +387,11 @@ const server = http.createServer((req, res) => {
   if (!matched.length) return send(res, 404, {error: '없는 주소입니다. GET / 에서 목록을 확인하세요.'});
   const r = matched.find(x => x.method === req.method);
   if (!r) return send(res, 405, {error: `${req.method} 는 지원하지 않습니다.`});
+  if (p.startsWith('/api/')){
+    if (API_KEY && (req.headers['x-api-key'] || u.searchParams.get('key')) !== API_KEY) return send(res, 401, {error: 'API 키가 필요합니다. X-API-Key 헤더로 보내세요.'});
+    const wait = limited(req, u.searchParams.get('method') === 'pool' ? 6 : 1);
+    if (wait) { res.setHeader('Retry-After', wait); return send(res, 429, {error: `요청이 너무 많아요. ${wait}초 뒤에 다시 시도하세요.`}); }
+  }
   const run = body => { try { send(res, 200, r.fn(u.searchParams, p.match(r.re), body), u.searchParams.has('pretty')); } catch (e) { send(res, e.status || 500, {error: e.status ? e.message : '서버 오류가 발생했습니다.'}); if (!e.status) console.error(e); } };
   if (req.method === 'POST'){
     let data = ''; req.on('data', c => { data += c; if (data.length > 10000) req.destroy(); });
@@ -383,3 +403,5 @@ if (require.main === module){
   server.listen(port, () => console.log(`Leafy Lucky API: http://localhost:${port}`));
 }
 module.exports = {server};
+// 서버리스(Vercel 등)용: (req, res) 핸들러
+module.exports.handler = (req, res) => server.emit('request', req, res);

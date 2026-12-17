@@ -3,14 +3,38 @@
 로또 6/45 · 연금복권720+ 추천/조회/당첨확인 API. 의존성 없이 Node 18+ 만 있으면 돼요.
 
 ```bash
-node api/server.js            # http://localhost:8787  (PORT=9000 로 포트 변경)
+node api/_lib/server.js       # http://localhost:8787  (PORT=9000 로 포트 변경)
 ```
 
 - 데이터는 `data/draws.json`, `data/pension720.json` 을 읽고, 파일이 바뀌면 다시 읽어요(매주 자동 갱신 데이터를 그대로 사용).
 - 응답은 JSON, CORS 허용. `?pretty` 를 붙이면 들여쓰기해서 보여줘요.
 - `seed` 를 주면 같은 요청이 같은 결과를 돌려줘요(`prob` 방식은 원래 결정적).
-- GitHub Pages 는 서버 코드를 못 돌려서 이 API 는 따로 실행/배포해야 해요(아무 Node 호스팅, 또는 `docker build -f api/Dockerfile -t leafy-api . && docker run -p 8787:8787 leafy-api`).
-- 인증·요청 제한은 없어요. 공개로 배포한다면 앞단에서 제한을 거세요.
+- 응답은 CORS 를 허용해서 다른 사이트의 브라우저 코드에서도 바로 호출할 수 있어요(`CORS_ORIGIN` 으로 특정 도메인만 허용 가능).
+
+## 외부에서 쓰기 (배포)
+
+GitHub Pages 는 서버 코드를 못 돌려서, 아래 중 하나로 API 를 따로 올려야 해요. 코드는 이미 두 곳 모두에 맞춰져 있어요.
+
+**A. Vercel** (무료, 항상 켜져 있음, 앱도 같은 주소에서 같이 서비스)
+1. vercel.com 에서 `Add New → Project` 로 이 GitHub 저장소를 가져와요. 설정은 건드리지 않아도 돼요(`vercel.json` 이 처리).
+2. 배포가 끝나면 `https://<프로젝트>.vercel.app/api/lotto/recommend` 처럼 쓰면 돼요.
+3. 데이터는 저장소 `data/` 를 읽어서, 매주 봇이 데이터를 커밋하면 자동으로 다시 배포돼요.
+
+**B. Render** (무료지만 한동안 안 쓰면 잠들었다가 첫 호출이 느려요)
+1. render.com 에서 `New → Blueprint` 로 이 저장소를 연결하면 `render.yaml` 대로 만들어져요.
+
+**C. 직접 서버/Docker**: `docker build -t leafy-api . && docker run -p 8787:8787 -e API_KEY=내키 leafy-api`
+
+### 공개할 때 보호 장치 (환경변수)
+
+| 변수 | 기본 | 설명 |
+|---|---|---|
+| `API_KEY` | 없음 | 설정하면 `/api/*` 호출에 `X-API-Key: 값` 헤더(또는 `?key=값`)가 필요해요. 없거나 틀리면 401 |
+| `RATE_LIMIT` | 60 | IP 하나가 1분에 쓸 수 있는 요청 점수. 일반 요청은 1점, `method=pool` 은 계산이 무거워 6점. 넘으면 429 와 `Retry-After`. 0 이면 끔 |
+| `CORS_ORIGIN` | `*` | 호출을 허용할 사이트(예: `https://내사이트.com`) |
+
+요청 제한은 서버 메모리 기준이라 서버가 여러 대로 늘어나면 대수만큼 느슨해져요. 엄격한 제한이 필요하면 앞단(Cloudflare 등)에서 거세요.
+- 인증·요청 제한이 없는 기본 상태로 공개하면 누구나 계산을 시킬 수 있으니, 공개 배포에는 `API_KEY` 를 권장해요.
 
 ## 로또 6/45
 
