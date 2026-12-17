@@ -25,7 +25,42 @@ def valid(nums):
     return len(nums) == 6 and len(set(nums)) == 6 and all(1 <= n <= 45 for n in nums)
 
 
+P_JSON = ROOT / "data" / "pension720.json"
+P_JS = ROOT / "data" / "pension720.js"
+P_SRC = "https://www.dhlottery.co.kr/pt720/selectPstPt720WnList.do?srchPsltEpsd={}"
+
+
+def update_pension():
+    """연금복권720+ 전체 회차(조 + 6자리, 보너스 6자리)를 동행복권 목록에서 받아 갱신한다. 실패해도 로또 갱신은 계속."""
+    try:
+        cur = json.loads(P_JSON.read_text()) if P_JSON.exists() else []
+        last = max((d["no"] for d in cur), default=0)
+        res = get(P_SRC.format(last + 1 + 400))["data"]["result"]  # 최신 회차 이상을 넘기면 가장 최근 목록이 온다
+        by = {d["no"]: d for d in cur}
+        for r in res:
+            n, b = r["wnRnkVl"], r["bnsRnkVl"]
+            if len(n) != 6 or len(b) != 6 or not (n + b).isdigit():
+                continue
+            ymd = r["psltRflYmd"]
+            by[r["psltEpsd"]] = {"no": r["psltEpsd"], "d": f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:]}", "g": int(r["wnBndNo"]),
+                                 "n": [int(c) for c in n], "b": [int(c) for c in b]}
+        top = max(by)
+        if [i for i in range(1, top + 1) if i not in by]:
+            print("pension: missing rounds, skip", file=sys.stderr)
+            return
+        out = [by[i] for i in range(1, top + 1)]
+        if out == cur:
+            print(f"pension already up to date (round {top})")
+            return
+        P_JSON.write_text(json.dumps(out, separators=(",", ":"), ensure_ascii=False) + "\n")
+        P_JS.write_text("window.PENSION_DRAWS=" + json.dumps(out, separators=(",", ":"), ensure_ascii=False) + ";\n")
+        print(f"pension updated: round {top}")
+    except Exception as e:
+        print("pension update failed:", e, file=sys.stderr)
+
+
 def main():
+    update_pension()
     cur = load_current()  # [{"no":1,"n":[...],"b":보너스,"d":"YYYY-MM-DD"}]
     by_no = {d["no"]: d["n"] for d in cur}
     meta = {d["no"]: (d.get("b"), d.get("d")) for d in cur}

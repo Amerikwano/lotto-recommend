@@ -42,6 +42,18 @@ button.p:disabled{opacity:.5}
 .hbar{display:flex;align-items:center;gap:8px;font-size:12px;margin:2px 0}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
 #out{scroll-margin-top:12px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px}
+.tabs button{padding:10px 0;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.pbal{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:42px;border-radius:10px;background:var(--head);font-weight:800;font-size:20px;margin-right:4px}
+.pbal.g{background:#f59f00;color:#fff;min-width:48px}
+.ptbl{border-collapse:collapse;width:100%;font-size:12px;text-align:center}
+.ptbl th,.ptbl td{padding:5px 2px;border:1px solid var(--line2)}
+.ptbl th{background:var(--head);color:var(--mute);font-weight:600}
+.set.ps{gap:5px}
+.set.ps .pbal{min-width:32px;height:40px;margin:0;font-size:19px}
+.set.ps .pbal.g{min-width:46px}
+.pgrp{display:flex;align-items:center;gap:8px;font-size:12px;margin:3px 0;position:relative}
 .meth{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
 .meth .mt{margin-bottom:8px;line-height:1.4}
 .meth .mt .small{display:block}
@@ -170,6 +182,8 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <h1>Leafy Lucky</h1>
+<div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div>
+<div id="tabLotto">
 <div class="sub" id="meta"></div>
 
 <div class="card" id="latest">
@@ -273,6 +287,28 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 
 <div class="warn">⚠️ 로또는 매 회차 독립적인 무작위 추첨이라, 과거 통계로 당첨 확률이 높아지지는 않아요. 어떤 조합이든 당첨 확률은 1/8,145,060 으로 같습니다. 재미·참고용으로만 쓰세요.</div>
+</div>
+<div id="tabPension" hidden>
+<div class="sub" id="pMeta"></div>
+<div class="card"><h2>최근 당첨번호</h2><div id="pLatest"></div></div>
+<div class="card">
+  <h2>번호 뽑기</h2>
+  <div class="row">
+    <label class="small">분석 범위
+      <select id="pRange"><option value="0">전체 회차</option><option value="200">최근 200회</option><option value="100">최근 100회</option><option value="50">최근 50회</option></select>
+    </label>
+  </div>
+  <div class="meth">
+    <div class="mt"><b>조 + 6자리 뽑기</b><span class="small"> 조와 자리별 숫자의 출현 확률로 계산해요</span></div>
+    <div class="row"><button class="p" id="pTop">확률 최고 5세트</button><button class="p" id="pRnd" style="background:#7048e8;border-color:#7048e8">가중 랜덤 5세트</button></div>
+  </div>
+  <div id="pOut" style="margin-top:10px"></div>
+</div>
+<div class="card"><h2>조 출현 횟수</h2><div class="small" style="margin-bottom:6px">1등 당첨 조가 나온 횟수예요. 점선은 5개 조가 똑같을 때의 기대 횟수(20%)예요.</div><div id="pGroup"></div></div>
+<div class="card"><h2>자리별 숫자 출현표</h2><div class="small" style="margin-bottom:6px">1등 번호 6자리 각각에서 0~9가 나온 횟수예요. 기대 횟수는 칸마다 같아요(<span id="pExp"></span>회).</div><div id="pHeat"></div></div>
+<div class="card"><h2>무작위 검정</h2><div class="small" style="margin-bottom:6px">각 자리와 조가 고르게(균등하게) 나온 것과 구분되는지 카이제곱 검정으로 확인해요. p값이 0.05보다 크면 치우침이라고 볼 근거가 없어요.</div><div id="pTest"></div></div>
+<div class="warn">⚠️ 연금복권720+ 1등은 5개 조 × 000000~999999 = 5,000,000가지 중 하나이고, 매 회차 독립적인 추첨이라 어떤 번호든 당첨 확률은 같아요. 과거 통계로 확률이 높아지지 않으니 재미·참고용으로만 쓰세요.</div>
+</div>
 </main>
 
 <button id="toTop" aria-label="맨 위로" title="맨 위로">
@@ -311,6 +347,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 
 <script src="data/draws.js"></script>
+<script src="data/pension720.js"></script>
 <script>
 const EMBED = (window.LOTTO_DRAWS||[]).map(x=>x.n);
 const N = 45;
@@ -758,6 +795,82 @@ $('buyBody').addEventListener('click', e => {
 $('buyReset').onclick = () => document.querySelectorAll('#buyBody .chip.done, #buyBody .bset.alldone').forEach(x => x.classList.remove('done','alldone'));
 $('buyCopy').onclick = () => copyText(buySets.map((c,k)=>`${'ABCDE'[k]}: ${fmtSet(c)}`).join('\n'), '전체 번호를 복사했어요');
 
+// ---------- 연금복권720+ 탭 ----------
+const PD = window.PENSION_DRAWS || [];
+shown.pen = [];
+const pSlice = () => { const k = +$('pRange').value; return k ? PD.slice(-k) : PD; };
+function pCounts(ds){
+  const g = new Array(6).fill(0), d = Array.from({length:6}, () => new Array(10).fill(0));
+  ds.forEach(r => { g[r.g]++; r.n.forEach((x,i) => d[i][x]++); });
+  return {g, d, T: ds.length};
+}
+function pModel(ds){
+  const c = pCounts(ds);
+  return {c, pg: c.g.map((v,k) => k ? (v+1)/(c.T+5) : 0), pd: c.d.map(a => a.map(v => (v+1)/(c.T+10)))};
+}
+function gammaQ(a, x){   // 정규화된 상부 불완전 감마 함수 Q(a,x) (카이제곱 p값용)
+  const lg = z => { const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5]; let y=z, t=z+5.5; t -= (z+.5)*Math.log(t); let s=1.000000000190015; for (const k of c) s += k/++y; return -t+Math.log(2.5066282746310005*s/z); };
+  if (x <= 0) return 1;
+  if (x < a+1){ let term = 1/a, sum = term, n = 1; while (Math.abs(term) > 1e-14*Math.abs(sum)){ term *= x/(a+n); sum += term; n++; } return 1 - sum*Math.exp(-x + a*Math.log(x) - lg(a)); }
+  let b = x+1-a, c = 1e300, d = 1/b, h = d;
+  for (let i=1; i<2000; i++){ const an = -i*(i-a); b += 2; d = an*d + b; d = d ? 1/d : 1e300; c = b + an/c; const del = d*c; h *= del; if (Math.abs(del-1) < 1e-14) break; }
+  return Math.exp(-x + a*Math.log(x) - lg(a))*h;
+}
+const chiP = (stat, df) => gammaQ(df/2, stat/2);
+const pFmt = r => `${r.g}조 ${r.n.join('')}`;
+function pSetHtml(sets, label){
+  shown.pen = sets.map(pFmt);
+  $('pOut').innerHTML = sets.map((r,i) => `<div class="set ps"><span class="lab">${'ABCDE'[i]}</span><span class="pbal g">${r.g}조</span>` + r.n.map(x => `<span class="pbal">${x}</span>`).join('') +
+    `<div class="acts"><button class="mini" data-act="pcopy" data-i="${i}">복사</button></div></div>`).join('') +
+    `<div class="grp"><button class="mini" data-act="pcopyall">전체 복사</button></div><div class="small" style="margin-top:6px">${label}</div>`;
+  $('pOut').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function pTopSets(m){   // 조·자리별 확률의 로그 합이 큰 순서로(빔 탐색), 서로 7칸 중 최대 4칸만 같게
+  let beam = [1,2,3,4,5].map(g => ({g, n: [], s: Math.log(m.pg[g])}));
+  for (let i=0; i<6; i++){
+    const nx = [];
+    for (const b of beam) for (let x=0; x<10; x++) nx.push({g: b.g, n: b.n.concat(x), s: b.s + Math.log(m.pd[i][x])});
+    nx.sort((a,b) => b.s - a.s); beam = nx.slice(0, 200);
+  }
+  const res = [];
+  for (const c of beam){
+    const same = r => (r.g === c.g ? 1 : 0) + r.n.filter((x,i) => x === c.n[i]).length;
+    if (res.every(r => same(r) <= 4)){ res.push(c); if (res.length === 5) break; }
+  }
+  return res;
+}
+function pRndSets(m){
+  const pick = w => { let r = Math.random()*w.reduce((a,b)=>a+b,0), i = 0; while (i < w.length-1 && r > w[i]){ r -= w[i]; i++; } return i; };
+  return Array.from({length:5}, () => ({g: 1+pick(m.pg.slice(1)), n: m.pd.map(w => pick(w))}));
+}
+function renderPension(){
+  if (!PD.length){ $('pMeta').textContent = '연금복권 데이터가 없어요.'; return; }
+  const last = PD[PD.length-1];
+  $('pMeta').textContent = `제${last.no}회차까지 ${PD.length.toLocaleString()}회 데이터로 분석 · ${PD[0].d} ~ ${last.d}`;
+  const line = r => `<span class="pbal g">${r.g}조</span>` + r.n.map(x => `<span class="pbal">${x}</span>`).join('');
+  $('pLatest').innerHTML = `<div class="small"><b style="color:var(--ink);font-size:15px">제${last.no}회</b> · ${last.d}</div><div style="margin:8px 0">${line(last)}</div>` +
+    `<div class="small">보너스(각 조 공통) <b style="color:var(--ink);letter-spacing:2px">${last.b.join('')}</b></div>` +
+    PD.slice(-5,-1).reverse().map(r => `<div class="lrow"><span class="no">제${r.no}회<br>${r.d.slice(5)}</span><span><b>${r.g}조</b> <span style="letter-spacing:2px;font-weight:700">${r.n.join('')}</span></span></div>`).join('');
+  const c = pCounts(PD), T = c.T, expG = T/5, expD = T/10;
+  const mx = Math.max(...c.g.slice(1), expG);
+  $('pGroup').innerHTML = '<div class="gwrap" style="position:relative">' + [1,2,3,4,5].map(k => `<div class="pgrp"><span style="width:28px;text-align:right;color:var(--mute)">${k}조</span><span style="flex:1;position:relative;height:14px"><span class="b" style="display:block;background:#f59f00;height:14px;border-radius:3px;width:${c.g[k]/mx*90}%"></span><span style="position:absolute;top:-3px;bottom:-3px;left:${expG/mx*90}%;border-left:2px dashed #f03e46"></span></span><span class="small" style="width:70px">${c.g[k]}회 (${(c.g[k]/T*100).toFixed(1)}%)</span></div>`).join('') + '</div>';
+  $('pExp').textContent = expD.toFixed(1);
+  const cell = v => { const t = (v-expD)/expD, a = Math.min(.6, Math.abs(t)*1.4); return `<td style="background:${t>0?`rgba(240,62,70,${a})`:`rgba(51,154,240,${a})`}">${v}</td>`; };
+  $('pHeat').innerHTML = `<table class="ptbl"><tr><th></th>${Array.from({length:10},(_,x)=>`<th>${x}</th>`).join('')}</tr>` + c.d.map((a,i) => `<tr><th>${i+1}자리</th>${a.map(cell).join('')}</tr>`).join('') + '</table><div class="small" style="margin-top:6px">빨강은 기대보다 많이, 파랑은 적게 나온 칸이에요.</div>';
+  const rows = [['조', c.g.slice(1), expG, 4], ...c.d.map((a,i) => [`${i+1}자리`, a, expD, 9])].map(([n, a, e, df]) => { const chi = a.reduce((s,v) => s + (v-e)**2/e, 0), p = chiP(chi, df); return {n, chi, df, p}; });
+  const sig = rows.filter(r => r.p < .05).length;
+  $('pTest').innerHTML = `<table class="ptbl"><tr><th>항목</th><th>χ²</th><th>자유도</th><th>p값</th><th>판정</th></tr>` + rows.map(r => `<tr><td>${r.n}</td><td>${r.chi.toFixed(1)}</td><td>${r.df}</td><td>${r.p.toFixed(3)}</td><td>${r.p < .05 ? '치우침?' : '균등과 구분 안 됨'}</td></tr>`).join('') + `</table><div class="small" style="margin-top:6px">7개 항목 중 p<0.05는 ${sig}개예요. 같은 검정을 7번 하면 순전히 우연으로도 평균 0.35개는 나와요.</div>`;
+}
+$('pTop').onclick = () => { const ds = pSlice(); pSetHtml(pTopSets(pModel(ds)), `조·자리별 출현 확률이 가장 높은 조합 순 (최근 ${ds.length}회 기준, 서로 최대 4칸만 같게)`); };
+$('pRnd').onclick = () => { const ds = pSlice(); pSetHtml(pRndSets(pModel(ds)), `조·자리별 출현 확률로 가중 추첨한 결과 (최근 ${ds.length}회 기준, 누를 때마다 바뀜)`); };
+function showTab(t){
+  $('tabLotto').hidden = t !== 'lotto'; $('tabPension').hidden = t !== 'pension';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  try{ localStorage.setItem('lotto.tab', t); }catch(_){}
+  window.scrollTo(0, 0);
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); };
+
 // ---------- 화면 모드 ----------
 const THEME_KEY = 'lotto.theme', mq = matchMedia('(prefers-color-scheme: dark)');
 const themeDesc = {auto:'폰의 화면 설정을 따라가요.', light:'항상 밝은 화면으로 보여요.', dark:'항상 어두운 화면으로 보여요.'};
@@ -817,6 +930,8 @@ document.addEventListener('click', e => {
   else if (act === 'save'){ saveSets([list[i]], b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'saveall'){ saveSets(list, b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'buy') openBuy(list);
+  else if (act === 'pcopy') copyText(shown.pen[+b.dataset.i], '번호를 복사했어요');
+  else if (act === 'pcopyall') copyText(shown.pen.map((t,k)=>`${'ABCDE'[k]}: ${t}`).join('\n'), '전체 번호를 복사했어요');
   else if (act === 'poolgo'){ $('recModel').value = b.dataset.model; applyRecState(false); $('recNum').value = b.dataset.n; runRec(); }
   else if (act === 'scopy'){ const x = loadSaved().find(v => v.id === b.dataset.id); if (x) copyText(fmtSet(x.c), '번호를 복사했어요'); }
   else if (act === 'sdel'){ storeSaved(loadSaved().filter(v => v.id !== b.dataset.id)); renderSaved(); }
@@ -938,7 +1053,7 @@ $('popClose').onclick = closePop;
 $('pop').addEventListener('click', e => { if (e.target === $('pop')) closePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 
-applyTheme(); updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved();
+applyTheme(); renderPension(); showTab((()=>{try{return localStorage.getItem('lotto.tab')}catch(_){return null}})()==='pension'?'pension':'lotto'); updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 // 맨 위로 버튼: 스크롤을 내리면 나타나고, 누르면 부드럽게 맨 위로
