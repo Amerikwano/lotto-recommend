@@ -206,6 +206,9 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div class="meth">
     <div class="mt"><b>③ 상위 N개 조합에서 뽑기</b><span class="small"> 전체 8,145,060개 중 모델 점수 상위 N개 안에서 균등하게. N이 클수록 무작위에 가까워요.</span></div>
     <div class="row">
+      <label class="small">기준 모델
+        <select id="recModel"><option value="prob" selected>확률 모델 (①)</option><option value="deficit">부족한 차이 모델 (②)</option></select>
+      </label>
       <label class="small">상위 N개 (직접 입력)
         <input type="number" id="recNum" inputmode="numeric" min="5" max="8145060" step="1" value="1000000" style="font:inherit;width:140px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)">
       </label>
@@ -653,9 +656,9 @@ function renderBt(st, secs){
 }
 
 // 모델 점수 상위 N개 조합(풀)에서만 균등하게 무작위로 5세트 뽑기
-let recState = null;
-function makeRecommendation(N, maxOv){
-  const m = buildModel(draws);               // 모든 회차로 학습 → 다음 회차용
+const recState = {prob: null, deficit: null};   // 모델별 백테스트 결과(기준값)
+function makeRecommendation(N, maxOv, model='prob', alpha=0.7){
+  const m = model === 'deficit' ? deficitModelFrom(countsOf(draws), alpha) : buildModel(draws);   // 모든 회차로 학습 → 다음 회차용
   const NB = 120000, OFF = 120, SC = 1000;   // 점수를 0.001 단위로 나눠 N번째 점수 경계를 찾음
   const bin = s => { const b = Math.floor((s+OFF)*SC); return b<0 ? 0 : b>=NB ? NB-1 : b; };
   const hist = new Uint32Array(NB);
@@ -693,8 +696,8 @@ function runRec(){
   const N = readN();
   const b = $('recAgain'); b.disabled = true; b.textContent = '계산 중…';
   setTimeout(() => {
-    const r = makeRecommendation(N, +$('ov').value);
-    render(r.sets, `제${nextDraw().no}회 · 모델 점수 상위 <b>${fmtN(N)}개</b>(전체의 ${(N/TOTAL*100).toFixed(1)}%) 조합 중 무작위 추출.`+(r.sets.length<5?`<br>⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 '세트 간 겹침'을 늘려보세요.`:''));
+    const model = $('recModel').value, r = makeRecommendation(N, +$('ov').value, model, +$('mixA').value);
+    render(r.sets, `제${nextDraw().no}회 · ${model==='deficit'?'부족한 차이 모델':'확률 모델'} 점수 상위 <b>${fmtN(N)}개</b>(전체의 ${(N/TOTAL*100).toFixed(1)}%) 조합 중 무작위 추출.`+(r.sets.length<5?`<br>⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 '세트 간 겹침'을 늘려보세요.`:''));
     b.disabled = false; b.textContent = '5세트 뽑기';
   }, 20);
 }
@@ -709,20 +712,27 @@ $('bt').onclick = async () => {
   $('btStop').style.display = 'none'; b.disabled = false;
   if (btRows.length >= 5){
     const st = btStats(btRows); renderBt(st, secs);
+    st.alpha = alpha; recState[method] = st;
     if (method === 'deficit'){
       $('btOut').insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">부족한 차이 채우기</b> (부족분 ${Math.round(alpha*100)} : 곡선 ${Math.round((1-alpha)*100)}) 방식으로 같은 검증을 했어요. 조합 점수는 첫 번호와 5개 차이값의 혼합 확률로 계산했어요.</div>`);
-      return;
     }
-    recState = st;
     const opts = recOptions(st);
-    $('recN').innerHTML = opts.map((o,i)=>`<option value="${o.n}"${i===0?' selected':''}>${o.label}</option>`).join('') + '<option value="custom">직접 입력한 값</option>';
-    $('recNum').value = opts[0].n; $('recNLab').style.display = '';
-    toast('백테스트 기준값을 번호 뽑기에 반영했어요');
-    $('btOut').insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:10px"><button class="p" data-act="poolgo" style="background:#0ca678;border-color:#0ca678">중앙값 ${fmtN(opts[0].n)}위 이내에서 번호 뽑기</button></div>`);
+    $('recModel').value = method; applyRecState(true);
+    toast('백테스트 기준값을 번호 뽑기(③)에 반영했어요');
+    $('btOut').insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:10px"><button class="p" data-act="poolgo" data-model="${method}" data-n="${opts[0].n}" style="background:#0ca678;border-color:#0ca678">중앙값 ${fmtN(opts[0].n)}위 이내에서 번호 뽑기</button></div>`);
   }
 };
 $('btStop').onclick = () => { btStop = true; };
 $('recAgain').onclick = runRec;
+function applyRecState(setNum){   // 선택한 모델의 백테스트 기준값을 ③에 채움
+  const st = recState[$('recModel').value];
+  $('recNLab').style.display = st ? '' : 'none';
+  if (!st) return;
+  const opts = recOptions(st);
+  $('recN').innerHTML = opts.map((o,i)=>`<option value="${o.n}"${i===0?' selected':''}>${o.label}</option>`).join('') + '<option value="custom">직접 입력한 값</option>';
+  if (setNum) $('recNum').value = opts[0].n;
+}
+$('recModel').onchange = () => applyRecState(true);
 $('recN').onchange = () => { if ($('recN').value !== 'custom'){ $('recNum').value = $('recN').value; runRec(); } };
 $('recNum').addEventListener('input', () => { const s = $('recN'); if ([...s.options].some(o => o.value==='custom')) s.value = 'custom'; });
 $('recNum').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('recNum').blur(); runRec(); } });
@@ -807,7 +817,7 @@ document.addEventListener('click', e => {
   else if (act === 'save'){ saveSets([list[i]], b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'saveall'){ saveSets(list, b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'buy') openBuy(list);
-  else if (act === 'poolgo'){ $('range').closest('.card').scrollIntoView({behavior:'smooth',block:'start'}); runRec(); }
+  else if (act === 'poolgo'){ $('recModel').value = b.dataset.model; applyRecState(false); $('recNum').value = b.dataset.n; runRec(); }
   else if (act === 'scopy'){ const x = loadSaved().find(v => v.id === b.dataset.id); if (x) copyText(fmtSet(x.c), '번호를 복사했어요'); }
   else if (act === 'sdel'){ storeSaved(loadSaved().filter(v => v.id !== b.dataset.id)); renderSaved(); }
   else if (act === 'sdelall'){ if (confirm('저장한 번호를 모두 삭제할까요?')){ storeSaved([]); renderSaved(); } }
