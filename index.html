@@ -50,6 +50,8 @@ button.p:disabled{opacity:.5}
 .ptbl{border-collapse:collapse;width:100%;font-size:12px;text-align:center}
 .ptbl th,.ptbl td{padding:5px 2px;border:1px solid var(--line2)}
 .ptbl th{background:var(--head);color:var(--mute);font-weight:600}
+.pbal.hit{box-shadow:0 0 0 2px #12b886}
+.pbal.miss{opacity:.45}
 .set.ps{gap:5px}
 .set.ps .pbal{min-width:32px;height:40px;margin:0;font-size:19px}
 .set.ps .pbal.g{min-width:46px}
@@ -304,6 +306,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
     <div class="row"><button class="p" id="pTop">확률 최고 5세트</button><button class="p" id="pRnd" style="background:#7048e8;border-color:#7048e8">가중 랜덤 5세트</button></div>
   </div>
   <div id="pOut" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:10px"><button id="pSavedOpen" style="width:100%">저장한 번호 보기 (<span id="pSavedCnt">0</span>)</button></div>
 </div>
 <div class="card"><h2>조 출현 횟수</h2><div class="small" style="margin-bottom:6px">1등 당첨 조가 나온 횟수예요. 점선은 5개 조가 똑같을 때의 기대 횟수(20%)예요.</div><div id="pGroup"></div></div>
 <div class="card"><h2>자리별 숫자 출현표</h2><div class="small" style="margin-bottom:6px">1등 번호 6자리 각각에서 0~9가 나온 횟수예요. 기대 횟수는 칸마다 같아요(<span id="pExp"></span>회).</div><div id="pHeat"></div></div>
@@ -323,6 +326,14 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
     <div class="pop-head"><h2>저장한 번호</h2><button id="savedClose">닫기 ✕</button></div>
     <div class="small" id="savedSum" style="margin-bottom:6px"></div>
     <div id="savedBody"></div>
+  </div>
+</div>
+
+<div class="pop" id="savedPop720">
+  <div class="pop-card">
+    <div class="pop-head"><h2>저장한 연금복권 번호</h2><button id="pSavedClose">닫기 ✕</button></div>
+    <div class="small" id="pSavedSum" style="margin-bottom:6px"></div>
+    <div id="pSavedBody"></div>
   </div>
 </div>
 
@@ -820,10 +831,10 @@ function gammaQ(a, x){   // 정규화된 상부 불완전 감마 함수 Q(a,x) (
 const chiP = (stat, df) => gammaQ(df/2, stat/2);
 const pFmt = r => `${r.g}조 ${r.n.join('')}`;
 function pSetHtml(sets, label){
-  shown.pen = sets.map(pFmt);
+  shown.pen = sets.map(pFmt); shown.penObj = sets;
   $('pOut').innerHTML = sets.map((r,i) => `<div class="set ps"><span class="lab">${'ABCDE'[i]}</span><span class="pbal g">${r.g}조</span>` + r.n.map(x => `<span class="pbal">${x}</span>`).join('') +
-    `<div class="acts"><button class="mini" data-act="pcopy" data-i="${i}">복사</button></div></div>`).join('') +
-    `<div class="grp"><button class="mini" data-act="pcopyall">전체 복사</button></div><div class="small" style="margin-top:6px">${label}</div>`;
+    `<div class="acts"><button class="mini" data-act="pcopy" data-i="${i}">복사</button><button class="mini" data-act="psave" data-i="${i}">☆ 저장</button></div></div>`).join('') +
+    `<div class="grp"><button class="mini" data-act="pcopyall">전체 복사</button><button class="mini" data-act="psaveall">☆ 전체 저장</button></div><div class="small" style="margin-top:6px">${label}</div>`;
   $('pOut').scrollIntoView({behavior:'smooth', block:'start'});
 }
 function pTopSets(m){   // 조·자리별 확률의 로그 합이 큰 순서로(빔 탐색), 서로 7칸 중 최대 4칸만 같게
@@ -864,6 +875,64 @@ function renderPension(){
 }
 $('pTop').onclick = () => { const ds = pSlice(); pSetHtml(pTopSets(pModel(ds)), `조·자리별 출현 확률이 가장 높은 조합 순 (최근 ${ds.length}회 기준, 서로 최대 4칸만 같게)`); };
 $('pRnd').onclick = () => { const ds = pSlice(); pSetHtml(pRndSets(pModel(ds)), `조·자리별 출현 확률로 가중 추첨한 결과 (최근 ${ds.length}회 기준, 누를 때마다 바뀜)`); };
+// 저장 + 당첨 비교 (연금복권은 매주 목요일 추첨)
+const PSAVE_KEY = 'lotto.saved720.v1';
+const loadPSaved = () => { try { return JSON.parse(localStorage.getItem(PSAVE_KEY)) || []; } catch(e){ return []; } };
+const storePSaved = a => { try { localStorage.setItem(PSAVE_KEY, JSON.stringify(a)); return true; } catch(e){ return false; } };
+function nextPension(){
+  const last = PD[PD.length-1];
+  if (!last) return {no: 1};
+  const [y,m,d] = last.d.split('-').map(Number);
+  let no = last.no+1, dt = new Date(y,m-1,d+7,19,5,0);
+  const now = new Date();
+  while (now > dt){ no++; dt = new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()+7,19,5,0); }
+  return {no, date: dt};
+}
+function judge720(c, win){
+  const full = c.n.every((x,i) => x === win.n[i]);
+  let k = 0; while (k < 6 && c.n[5-k] === win.n[5-k]) k++;
+  const bonus = c.n.every((x,i) => x === win.b[i]);
+  let rank = '';
+  if (full && c.g === win.g) rank = '1등'; else if (full) rank = '2등'; else if (bonus) rank = '보너스'; else if (k >= 1) rank = ['', '7등','6등','5등','4등','3등'][k];
+  return {rank, k, bonus};
+}
+function savePSets(list){
+  const nd = nextPension(), all = loadPSaved(); let added = 0;
+  for (const r of list.filter(Boolean)){
+    if (all.some(x => x.no === nd.no && x.g === r.g && x.n.join('') === r.n.join(''))) continue;
+    all.push({id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), at: new Date().toISOString(), no: nd.no, g: r.g, n: r.n}); added++;
+  }
+  if (!storePSaved(all.slice(-300))){ toast('저장하지 못했어요 (브라우저 저장 공간 확인)'); return; }
+  renderPSaved();
+  toast(added ? `제${nd.no}회용으로 ${added}세트 저장했어요` : '이미 저장된 번호예요');
+}
+function renderPSaved(){
+  const all = loadPSaved();
+  $('pSavedCnt').textContent = all.length;
+  if (!all.length){ $('pSavedSum').textContent = ''; $('pSavedBody').innerHTML = '<div class="small">추천 결과의 \'☆ 저장\'을 누르면 여기에 모이고, 추첨 후 당첨 번호와 자동으로 비교해요. (이 기기의 브라우저에만 저장돼요)</div>'; return; }
+  const groups = {}; all.forEach(x => (groups[x.no] = groups[x.no] || []).push(x));
+  let wins = 0, checked = 0;
+  const html = Object.keys(groups).map(Number).sort((a,b) => b-a).map(no => {
+    const win = PD.find(r => r.no === no) || null;
+    const body = groups[no].slice().sort((a,b) => a.at < b.at ? -1 : 1).map(x => {
+      let res = '', k = 0;
+      if (win){ const j = judge720(x, win); checked++; if (j.rank && !/^[67]등$/.test(j.rank)) wins++; k = j.bonus ? 6 : j.k; res = `<span class="res${j.rank?' win':''}">${j.rank || '낙첨'}${j.rank && j.rank!=='보너스' && j.rank!=='1등' && j.rank!=='2등' ? ` (끝 ${j.k}자리)` : ''}</span>`; }
+      const balls = `<span class="pbal g" style="min-width:40px;height:34px;font-size:15px">${x.g}조</span>` + x.n.map((v,i) => `<span class="pbal${win ? (i >= 6-k ? ' hit' : ' miss') : ''}" style="min-width:28px;height:34px;font-size:16px;margin:0 2px 0 0">${v}</span>`).join('');
+      const t = new Date(x.at), pad = n => String(n).padStart(2,'0');
+      return `<div class="srow">${balls}${res}<div class="foot"><span class="small">저장 ${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}</span><span class="btns"><button class="mini" data-act="pscopy" data-id="${x.id}">복사</button><button class="mini" data-act="psdel" data-id="${x.id}">삭제</button></span></div></div>`;
+    }).join('');
+    const nd = nextPension();
+    const status = win ? `추첨 완료 · 당첨번호 <b>${win.g}조 ${win.n.join('')}</b> · 보너스 ${win.b.join('')}` : (no === nd.no ? '추첨 전' : '결과 대기 (데이터 업데이트 후 비교)');
+    return `<div class="sgrp"><div class="hd"><b>제${no}회</b><span class="small">${status}</span></div>${body}</div>`;
+  }).join('');
+  $('pSavedSum').textContent = `총 ${all.length}세트 저장 · 당첨 확인 ${checked}세트 중 5등 이상 ${wins}세트`;
+  $('pSavedBody').innerHTML = html + `<div class="grp"><button class="mini" data-act="psdelall">저장 목록 전체 삭제</button></div>`;
+}
+$('pSavedOpen').onclick = () => { renderPSaved(); $('savedPop720').classList.add('on'); document.body.style.overflow = 'hidden'; };
+const closePSaved = () => { $('savedPop720').classList.remove('on'); document.body.style.overflow = ''; };
+$('pSavedClose').onclick = closePSaved;
+$('savedPop720').addEventListener('click', e => { if (e.target === $('savedPop720')) closePSaved(); });
+
 function showTab(t){
   $('tabLotto').hidden = t !== 'lotto'; $('tabPension').hidden = t !== 'pension';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
@@ -931,6 +1000,11 @@ document.addEventListener('click', e => {
   else if (act === 'save'){ saveSets([list[i]], b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'saveall'){ saveSets(list, b.dataset.src); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
   else if (act === 'buy') openBuy(list);
+  else if (act === 'psave'){ savePSets([(shown.penObj||[])[i]]); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
+  else if (act === 'psaveall'){ savePSets(shown.penObj || []); b.textContent = '★ 저장됨'; b.classList.add('saved'); }
+  else if (act === 'pscopy'){ const x = loadPSaved().find(v => v.id === b.dataset.id); if (x) copyText(`${x.g}조 ${x.n.join('')}`, '번호를 복사했어요'); }
+  else if (act === 'psdel'){ storePSaved(loadPSaved().filter(v => v.id !== b.dataset.id)); renderPSaved(); }
+  else if (act === 'psdelall'){ if (confirm('저장한 번호를 모두 삭제할까요?')){ storePSaved([]); renderPSaved(); } }
   else if (act === 'pcopy') copyText(shown.pen[+b.dataset.i], '번호를 복사했어요');
   else if (act === 'pcopyall') copyText(shown.pen.map((t,k)=>`${'ABCDE'[k]}: ${t}`).join('\n'), '전체 번호를 복사했어요');
   else if (act === 'poolgo'){ $('recModel').value = b.dataset.model; applyRecState(false); $('recNum').value = b.dataset.n; runRec(); }
@@ -1054,7 +1128,7 @@ $('popClose').onclick = closePop;
 $('pop').addEventListener('click', e => { if (e.target === $('pop')) closePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 
-applyTheme(); renderPension(); showTab((()=>{try{return localStorage.getItem('lotto.tab')}catch(_){return null}})()==='pension'?'pension':'lotto'); updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved();
+applyTheme(); renderPension(); renderPSaved(); showTab((()=>{try{return localStorage.getItem('lotto.tab')}catch(_){return null}})()==='pension'?'pension':'lotto'); updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 // 맨 위로 버튼: 스크롤을 내리면 나타나고, 누르면 부드럽게 맨 위로
