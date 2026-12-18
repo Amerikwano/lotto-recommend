@@ -44,7 +44,7 @@ button.p:disabled{opacity:.5}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
 #out{scroll-margin-top:12px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px}
-.hdr{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--bg);padding:env(safe-area-inset-top) 0 0;-webkit-transform:translateZ(0);transform:translateZ(0)}
+.hdr{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--bg);padding:env(safe-area-inset-top) 0 0;}
 .hdr-in{max-width:760px;margin:0 auto;padding:10px 16px 0}
 .hdr h1{margin:0 0 2px}
 #hdrSp{height:96px}
@@ -196,7 +196,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v19</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v20</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -1218,6 +1218,17 @@ $('savedPop720').addEventListener('click', e => { if (e.target === $('savedPop72
 
 function fixHdr(){ const h=document.querySelector('.hdr'), sp=$('hdrSp'); if(h&&sp) sp.style.height=h.offsetHeight+'px'; }
 window.addEventListener('resize',fixHdr); window.addEventListener("load",fixHdr); fixHdr();
+
+// 다른 앱을 갔다가 돌아올 때(특히 iOS 홈 화면 앱) 스크롤이 멈추는 문제 대비: 잠금·레이아웃을 다시 정리
+function resumeFix(){
+  if (!$('buy').classList.contains('on') && !document.querySelector('.pop.on')) document.body.style.overflow = '';   // 열린 팝업이 없는데 스크롤 잠금이 남았으면 해제
+  fixHdr();
+  const y = window.scrollY; window.scrollTo(0, y + 1); window.scrollTo(0, y);                                      // 스크롤 엔진 재시동
+  requestAnimationFrame(() => { document.documentElement.style.overflowY = 'auto'; requestAnimationFrame(() => { document.documentElement.style.overflowY = ''; }); });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumeFix(); });
+window.addEventListener('pageshow', e => { if (e.persisted) resumeFix(); });
+window.addEventListener('focus', resumeFix);
 function showTab(t){
   $('tabLotto').hidden = t !== 'lotto'; $('tabPension').hidden = t !== 'pension';
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
