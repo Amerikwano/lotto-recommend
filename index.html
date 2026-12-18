@@ -194,7 +194,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v17</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v18</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -213,6 +213,12 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
     <label class="small">세트 간 겹침
       <select id="ov"><option value="2">최대 2개</option><option value="3" selected>최대 3개</option><option value="4">최대 4개</option></select>
     </label>
+  </div>
+  <div class="meth" style="border-color:var(--acc)">
+    <div class="mt"><b>★ 종합 5세트</b><span class="small"> ①~⑤를 하나씩, 각 파트에서 가장 확률 높은 조합 1세트씩 모아서</span></div>
+    <div class="row">
+      <button class="p" id="comboGo" style="width:100%">파트별 최고 확률 5세트</button>
+    </div>
   </div>
   <div class="meth">
     <div class="mt"><b>① 확률로 뽑기</b><span class="small"> 번호 출현 확률 × 차이값 확률</span></div>
@@ -811,6 +817,28 @@ $('fftGo').onclick = () => {
     if (sets.every(q => q.c.filter(x=>c.includes(x)).length <= maxOv)) sets.push({c, s: 0});
   }
   render(sets, '실험용: A는 추적 카드와 같은 고정 규칙(점수 상위 6개), B~E는 점수 상위 15개 안에서 점수 가중으로 뽑았어요. 효과가 검증되지 않았고, 당첨 확률은 어떤 조합이나 똑같아요.');
+};
+
+// ★ 종합 5세트: ①~⑤ 파트마다 가장 점수가 높은 조합 1개씩 (앞 세트와 겹침 제한)
+$('comboGo').onclick = () => {
+  const b = $('comboGo'); b.disabled = true; b.textContent = '계산 중…';
+  setTimeout(() => {
+    try {
+      const ds = currentDraws(), maxOv = +$('ov').value, alpha = +$('mixA').value, recM = $('recModel').value;
+      const mP = buildModel(ds), mD = deficitModelFrom(countsOf(ds), alpha);
+      const candP = topCombos(mP, 20000), candD = topCombos(mD, 4000);
+      const sets = [], tags = [];
+      const ok = c => sets.every(r => r.c.filter(x => c.includes(x)).length <= maxOv);
+      const add = (tag, cd, mod) => { if (!cd){ tags.push(tag+' 없음'); return; } sets.push({c: cd.c, rank: mod ? rankOf(mod, scoreOf(mod, cd.c)) : 0}); tags.push(tag); };
+      const best = (cands, f) => cands.find(cd => ok(cd.c) && (!f || f(cd.c)));
+      add('① 확률 최고', best(candP), mP);
+      add('② 부족한 차이 최고', best(candD), mD);
+      add('③ ' + (recM==='deficit'?'부족한 차이':'확률') + ' 모델 다음 순위', best(recM==='deficit'?candD:candP), recM==='deficit'?mD:mP);
+      add('④ 소수 2개(가장 흔함) 중 확률 최고', best(candP, c => c.filter(isPrime).length === 2), mP);
+      if (draws.length >= FFT_W){ const c = fftTop(fftScores(draws.length)); sets.push({c, rank: 0}); tags.push('⑤ 푸리에 예측(겹침 제한 제외)'); }
+      render(sets, tags.map((t,i)=>'ABCDE'[i]+'='+t).join(' · ') + '. ③은 같은 모델의 최고 조합이 ①과 겹치므로 겹침 제한을 지킨 다음 순위예요. 각 파트의 "최고"는 그 모델 점수가 가장 높다는 뜻이고, 당첨 확률은 어떤 조합이나 똑같아요.');
+    } finally { b.disabled = false; b.textContent = '파트별 최고 확률 5세트'; }
+  }, 20);
 };
 $('rnd').onclick = () => {
   const m = buildModel(currentDraws());
