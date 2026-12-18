@@ -17,7 +17,8 @@ html[data-theme=dark]{--bg:#0f1218;--card:#1a1f2b;--ink:#e8ebf2;--mute:#98a1b5;-
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 input,select,textarea{font-size:16px !important}
-html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
+html{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
+body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
 body{touch-action:pan-y}
 .map-wrap,.rlist,.pop-card,.heat-wrap{touch-action:pan-x pan-y}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
@@ -42,7 +43,7 @@ button.p:disabled{opacity:.5}
 .hbar{display:flex;align-items:center;gap:8px;font-size:12px;margin:2px 0}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
 #out{scroll-margin-top:12px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px;position:sticky;top:0;z-index:30;padding:8px 0;background:var(--bg)}
 .tabs button{padding:10px 0;font-weight:600;cursor:pointer}
 .tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .pbal{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:42px;border-radius:10px;background:var(--head);font-weight:800;font-size:20px;margin-right:4px}
