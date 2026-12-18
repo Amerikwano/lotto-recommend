@@ -43,7 +43,9 @@ button.p:disabled{opacity:.5}
 .hbar{display:flex;align-items:center;gap:8px;font-size:12px;margin:2px 0}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
 #out{scroll-margin-top:12px}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px;position:sticky;top:0;z-index:30;padding:8px 0;background:var(--bg)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px}
+.hdr{position:sticky;top:0;z-index:30;background:var(--bg);padding:6px 0 0;margin:0 0 6px}
+.hdr h1{margin:0 0 2px}
 .tabs button{padding:10px 0;font-weight:600;cursor:pointer}
 .tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .pbal{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:42px;border-radius:10px;background:var(--head);font-weight:800;font-size:20px;margin-right:4px}
@@ -189,8 +191,8 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div class="t">Leafy Lucky</div>
 </div>
 <main>
-<h1>Leafy Lucky</h1>
-<div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div>
+<div class="hdr"><h1>Leafy Lucky</h1>
+<div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
 
