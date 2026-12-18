@@ -194,7 +194,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v11</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v12</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -259,6 +259,17 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <h2>작은 번호 → 다음 번호 차이값 분포</h2>
   <div class="small" style="margin-bottom:6px">한 회차 6개 번호를 정렬해 이웃한 번호끼리의 차이를 센 결과 (5개 차이값 합산). 빨간 점선은 이론 곡선이에요.</div>
   <div id="gapHist"></div>
+</div>
+
+<div class="card">
+  <h2>소수 분포 (인수분해)</h2>
+  <div class="small" style="margin-bottom:8px">1~45 중 소수는 2·3·5·7·11·13·17·19·23·29·31·37·41·43, 14개예요. 한 회차 6개 번호 중 소수가 몇 개 나왔는지 세고, 번호를 인수분해해서 어떤 소수가 얼마나 들어 있는지도 봐요. 빨간 점선이 완전 무작위일 때의 기대 횟수예요.</div>
+  <div class="small" style="font-weight:700;margin:4px 0">① 회차당 소수 개수</div>
+  <div id="primeCnt"></div>
+  <div class="small" style="font-weight:700;margin:12px 0 4px">② 소수 인수별 등장 (그 소수로 나누어떨어지는 당첨번호 수)</div>
+  <div id="primeFac"></div>
+  <div class="small" style="font-weight:700;margin:12px 0 4px">③ 최근 10회 인수분해</div>
+  <div id="primeRecent"></div>
 </div>
 
 <div class="card">
@@ -534,7 +545,53 @@ function drawStats(m){
   $('gapHist').innerHTML = h;
 }
 
-function refresh(){ drawStats(buildModel(currentDraws())); }
+function refresh(){ drawStats(buildModel(currentDraws())); drawPrimes(currentDraws()); }
+const PRIMES = [2,3,5,7,11,13,17,19,23,29,31,37,41,43];
+const isPrime = n => PRIMES.includes(n);
+function factorStr(n){
+  if (n === 1) return '1';
+  const out = []; let m = n;
+  for (const p of PRIMES){ if (p*p > m && m > 1) break; let e = 0; while (m % p === 0){ m /= p; e++; } if (e) out.push(e > 1 ? p + '<sup>' + e + '</sup>' : '' + p); }
+  if (m > 1) out.push('' + m);
+  return out.join('×');
+}
+function drawPrimes(ds){
+  const T = ds.length, TOT = comb2(45,6);
+  // ① 회차당 소수 개수: 관측 vs 초기하분포 기대
+  const obs = new Array(7).fill(0);
+  ds.forEach(d => obs[d.filter(isPrime).length]++);
+  const exp = k => T*comb2(14,k)*comb2(31,6-k)/TOT;
+  const mx = Math.max(...obs, ...obs.map((_,k)=>exp(k)));
+  const RH = 20, W = 80;
+  let h = '<div class="gwrap">';
+  for (let k=0;k<=6;k++) h += `<div class="hbar"><span class="k">${k}개</span><span class="trk"><span class="b" style="width:${obs[k]/mx*W}%"></span></span><span class="small cnt">${obs[k]}</span></div>`;
+  h += `<svg class="gth" viewBox="0 0 100 ${7*RH}" preserveAspectRatio="none"><polyline points="${Array.from({length:7},(_,k)=>`${(exp(k)/mx*W).toFixed(2)},${k*RH+RH/2}`).join(' ')}" fill="none" stroke="#f03e46" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div>`;
+  // 카이제곱(기대 5 미만인 끝 칸은 합침)
+  const cats = []; for (let k=0;k<=6;k++) cats.push({o:obs[k], e:exp(k)});
+  while (cats.length > 2 && cats[cats.length-1].e < 5){ const l = cats.pop(); cats[cats.length-1].o += l.o; cats[cats.length-1].e += l.e; }
+  const chi = cats.reduce((a,c) => a + (c.o-c.e)**2/c.e, 0), p = chiP(chi, cats.length-1);
+  const mean = obs.reduce((a,c,k)=>a+c*k,0)/T;
+  h += `<div class="small" style="margin-top:4px">평균 ${mean.toFixed(2)}개 (기대 ${(6*14/45).toFixed(2)}개) · 카이제곱 ${chi.toFixed(1)}, p=${p.toFixed(3)} → ${p<0.05?'무작위와 다르다고 볼 수 있어요':'무작위와 구분되지 않아요'}</div>`;
+  $('primeCnt').innerHTML = h;
+  // ② 소수 인수별 등장
+  const cnt = PRIMES.map(q => ds.reduce((a,d) => a + d.filter(x => x % q === 0).length, 0));
+  const ex = PRIMES.map(q => T*6*Math.floor(45/q)/45);
+  const m2 = Math.max(...cnt, ...ex);
+  let f = '<div class="gwrap">';
+  PRIMES.forEach((q,i) => f += `<div class="hbar"><span class="k">${q}</span><span class="trk"><span class="b" style="width:${cnt[i]/m2*W}%"></span></span><span class="small cnt">${cnt[i]}</span></div>`);
+  f += `<svg class="gth" viewBox="0 0 100 ${14*RH}" preserveAspectRatio="none"><polyline points="${ex.map((e,i)=>`${(e/m2*W).toFixed(2)},${i*RH+RH/2}`).join(' ')}" fill="none" stroke="#f03e46" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div>`;
+  const dev = PRIMES.map((q,i) => ({q, r: cnt[i]/ex[i]})).sort((a,b)=>b.r-a.r);
+  f += `<div class="small" style="margin-top:4px">예: 2는 짝수(22개)라 가장 많아요. 기대 대비 가장 많은 인수 ${dev[0].q}(${(dev[0].r*100).toFixed(0)}%), 가장 적은 인수 ${dev[13].q}(${(dev[13].r*100).toFixed(0)}%). 6=2×3처럼 한 번호가 여러 인수에 겹쳐 세어져서 p값은 내지 않았어요.</div>`;
+  $('primeFac').innerHTML = f;
+  // ③ 최근 10회 인수분해
+  const rec = ds.slice(-10).map((d,i) => {
+    const no = lastNo - Math.min(10,T) + 1 + i, pc = d.filter(isPrime).length;
+    return `<div style="padding:6px 0;border-top:1px solid var(--line)"><div class="small"><b>${no}회</b> · 소수 ${pc}개</div><div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px">` +
+      d.map(n => `<span style="${isPrime(n)?'color:#12b886;font-weight:700':''}">${isPrime(n)?n:n+'='+factorStr(n)}</span>`).join('') + '</div></div>';
+  }).reverse().join('');
+  $('primeRecent').innerHTML = rec + '<div class="small" style="margin-top:4px">초록색은 소수예요.</div>';
+}
+
 function updateMeta(){ $('meta').textContent = `제${lastNo}회차까지 ${draws.length.toLocaleString()}회 데이터로 분석`; }
 
 $('range').onchange = refresh;
