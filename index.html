@@ -194,7 +194,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v15</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v16</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -257,6 +257,12 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
       <button class="p" id="pcntGo" style="background:#12b886;border-color:#12b886">5세트 뽑기</button>
     </div>
   </div>
+  <div class="meth">
+    <div class="mt"><b>⑤ 실험용 · 복소수(푸리에) 예측</b><span class="small"> 추적 카드와 같은 규칙. 검증 전이라 무작위와 똑같이 취급하세요.</span></div>
+    <div class="row">
+      <button class="p" id="fftGo" style="background:#868e96;border-color:#868e96">5세트 뽑기</button>
+    </div>
+  </div>
   <div id="out" style="margin-top:10px"></div>
   <div class="row" style="margin-top:10px"><button id="savedOpen" style="width:100%">저장한 번호 보기 (<span id="savedCnt">0</span>)</button></div>
 </div>
@@ -293,6 +299,13 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div id="cxHist"></div>
   <div class="small" style="font-weight:700;margin:12px 0 4px">③ 번호 빈도의 주파수 스펙트럼 (푸리에 변환)</div>
   <div id="cxSpec"></div>
+</div>
+
+<div class="card">
+  <h2>복소수(푸리에) 예측 추적 <span class="small" style="font-weight:400">실험</span></h2>
+  <div class="small" style="margin-bottom:8px">번호마다 "회차별로 나왔나"를 시계열로 보고, 직전 256회를 복소수(푸리에)로 분해해서 가장 센 주기 3개를 다음 회차로 이어 그린 점수 상위 6개를 골라요. 이 규칙은 <b>고정</b>이라 바꾸지 않고, 제<span id="fftStart"></span>회부터 새로 나온 회차마다 예측이 맞았는지 기록해요. 과거 데이터에서 설정을 골라 얻은 값이라, 새 회차로 확인해야 진짜인지 알 수 있어요.</div>
+  <div id="fftNext"></div>
+  <div id="fftTrack" style="margin-top:10px"></div>
 </div>
 
 <div class="card">
@@ -568,7 +581,7 @@ function drawStats(m){
   $('gapHist').innerHTML = h;
 }
 
-function refresh(){ drawStats(buildModel(currentDraws())); drawPrimes(currentDraws()); drawComplex(currentDraws()); }
+function refresh(){ drawStats(buildModel(currentDraws())); drawPrimes(currentDraws()); drawComplex(currentDraws()); drawFft(); }
 const PRIMES = [2,3,5,7,11,13,17,19,23,29,31,37,41,43];
 const isPrime = n => PRIMES.includes(n);
 function factorStr(n){
@@ -740,6 +753,64 @@ $('pcntGo').onclick = () => {
   const ds = currentDraws(), kSel = $('pk').value, w = $('pw').value === 'f';
   const sets = primeCountSets(ds, +$('ov').value, kSel, w);
   render(sets, `소수 개수: ${sets.map((r,i)=>'ABCDE'[i]+' '+r.k+'개').join(' · ')}. ${kSel==='auto'?'실제 확률(초기하분포)대로 소수 개수를 정해서':'소수 '+kSel+'개로 맞춰서'} ${w?'출현 빈도를 가중해':'균등하게'} 뽑았어요. 소수 개수를 맞춰도 당첨 확률은 어떤 조합이나 똑같아요.`);
+};
+
+// ---------- 복소수(푸리에) 예측 (실험, 규칙 고정: 직전 256회 · 센 주기 3개) ----------
+const FFT_W = 256, FFT_K = 3, FFT_START = 1255;
+const FFT_COS = Array.from({length:FFT_W},(_,i)=>Math.cos(2*Math.PI*i/FFT_W));
+function fftScores(upto){   // draws[0..upto-1]만 사용해 다음 회차의 번호별 점수(1..45)
+  const W = FFT_W, seg = draws.slice(upto-W, upto), sc = new Array(46).fill(0);
+  const occ = Array.from({length:46}, () => []);
+  seg.forEach((d,t) => d.forEach(n => occ[n].push(t)));
+  for (let n=1;n<=45;n++){
+    const o = occ[n], m = o.length/W, F = [];
+    for (let k=1;k<=W/2;k++){
+      let re=0, im=0;
+      for (const t of o){ const a = (k*t) % W; re += FFT_COS[a]; im -= FFT_COS[(a+W*3/4)%W]; }   // cos, -sin
+      F.push([re, im]);
+    }
+    const idx = F.map((f,i)=>[f[0]*f[0]+f[1]*f[1], i]).sort((a,b)=>b[0]-a[0]).slice(0,FFT_K);
+    sc[n] = m + idx.reduce((a,x)=>a + F[x[1]][0]*2/W, 0);
+  }
+  return sc;
+}
+const fftTop = sc => Array.from({length:45},(_,i)=>i+1).sort((a,b)=>sc[b]-sc[a]).slice(0,6).sort((a,b)=>a-b);
+const ballsHtml = (arr, hit) => arr.map(n=>`<span class="ball sm" style="background:${color(n)};${hit&&!hit.includes(n)?'opacity:.35':''}">${n}</span>`).join('');
+let fftCache = '';
+function drawFft(){
+  if (fftCache === String(draws.length)) return; fftCache = String(draws.length);
+  $('fftStart').textContent = FFT_START;
+  const nextNo = draws.length + 1;
+  if (draws.length < FFT_W){ $('fftNext').innerHTML = '데이터가 부족해요.'; return; }
+  const top = fftTop(fftScores(draws.length));
+  $('fftNext').innerHTML = `<div class="small"><b>제${nextNo}회 예측</b> (고정 규칙, 6개)</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${ballsHtml(top)}</div>`;
+  const rows = []; let hits = 0;
+  for (let r=FFT_START; r<=draws.length; r++){
+    const pred = fftTop(fftScores(r-1)), act = draws[r-1], h = pred.filter(n=>act.includes(n));
+    hits += h.length; rows.push({r, pred, act, h});
+  }
+  const n = rows.length, E = 0.8, V = 6*(6/45)*(39/45)*(39/44);
+  let t = `<div class="small" style="font-weight:700;margin-bottom:4px">추적 결과 (제${FFT_START}회부터)</div>`;
+  if (!n) t += '<div class="small">아직 추적할 새 회차가 없어요. 추첨 결과가 데이터에 들어오면 여기에 쌓여요.</div>';
+  else {
+    const mean = hits/n, z = (mean-E)/Math.sqrt(V/n);
+    t += `<div class="small" style="margin-bottom:4px">${n}회 평균 적중 <b>${mean.toFixed(2)}개</b> (무작위 기대 0.80개) · z=${z.toFixed(2)}${n<100?' · 회차가 적어 아직 의미 없어요':''}</div>` +
+      rows.slice().reverse().slice(0,20).map(x => `<div style="padding:5px 0;border-top:1px solid var(--line)"><div class="small"><b>${x.r}회</b> · 적중 ${x.h.length}개</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px">${ballsHtml(x.pred, x.act)}</div></div>`).join('');
+  }
+  t += `<div class="small" style="margin-top:6px">참고(과거 998회차 모의): 평균 0.86개, z=2.45. 설정을 여러 개 시험해 가장 좋은 값을 고른 것이고, 전반부 z=2.44 · 후반부 z=1.02였어요. 이 값이 새 회차에서도 유지되는지 지켜보는 중이에요.</div>`;
+  $('fftTrack').innerHTML = t;
+}
+$('fftGo').onclick = () => {
+  if (draws.length < FFT_W) return toast('데이터가 부족해요');
+  const sc = fftScores(draws.length), mn = Math.min(...sc.slice(1)), pure = fftTop(sc), maxOv = +$('ov').value;
+  const pool = Array.from({length:45},(_,i)=>i+1).sort((a,b)=>sc[b]-sc[a]).slice(0,15), sets = [{c: pure, s: 0}]; let guard = 0;
+  while (sets.length < 5 && guard++ < 5000){
+    const a = pool.slice(), c = [];
+    for (let i=0;i<6;i++){ let t = 0; a.forEach(x => t += sc[x]-mn+1e-6); let r = Math.random()*t, j = 0; while (j<a.length-1 && r>sc[a[j]]-mn+1e-6) { r -= sc[a[j]]-mn+1e-6; j++; } c.push(a.splice(j,1)[0]); }
+    c.sort((x,y)=>x-y);
+    if (sets.every(q => q.c.filter(x=>c.includes(x)).length <= maxOv)) sets.push({c, s: 0});
+  }
+  render(sets, '실험용: A는 추적 카드와 같은 고정 규칙(점수 상위 6개), B~E는 점수 상위 15개 안에서 점수 가중으로 뽑았어요. 효과가 검증되지 않았고, 당첨 확률은 어떤 조합이나 똑같아요.');
 };
 $('rnd').onclick = () => {
   const m = buildModel(currentDraws());
