@@ -194,7 +194,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v16</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v17</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -797,7 +797,7 @@ function drawFft(){
     t += `<div class="small" style="margin-bottom:4px">${n}회 평균 적중 <b>${mean.toFixed(2)}개</b> (무작위 기대 0.80개) · z=${z.toFixed(2)}${n<100?' · 회차가 적어 아직 의미 없어요':''}</div>` +
       rows.slice().reverse().slice(0,20).map(x => `<div style="padding:5px 0;border-top:1px solid var(--line)"><div class="small"><b>${x.r}회</b> · 적중 ${x.h.length}개</div><div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px">${ballsHtml(x.pred, x.act)}</div></div>`).join('');
   }
-  t += `<div class="small" style="margin-top:6px">참고(과거 998회차 모의): 평균 0.86개, z=2.45. 설정을 여러 개 시험해 가장 좋은 값을 고른 것이고, 전반부 z=2.44 · 후반부 z=1.02였어요. 이 값이 새 회차에서도 유지되는지 지켜보는 중이에요.</div>`;
+  t += `<div class="small" style="margin-top:6px">참고(과거 998회차 모의): 평균 0.86개, z=2.45. 설정을 여러 개 시험해 가장 좋은 값을 고른 것이고, 전반부 z=2.44 · 후반부 z=1.02였어요. 이 값이 새 회차에서도 유지되는지 지켜보는 중이에요. 로또는 주 1회라 100회차는 약 2년이고, 효과가 진짜여도 작아서(0.06개 안팎) 확정하려면 수백 회차가 필요해요. 그래서 큰 효과가 없다는 걸 확인하는 용도에 가까워요.</div>`;
   $('fftTrack').innerHTML = t;
 }
 $('fftGo').onclick = () => {
