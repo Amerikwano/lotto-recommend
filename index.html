@@ -194,7 +194,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v13</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v14</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -243,6 +243,18 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
         <select id="recN"><option value="custom">백테스트 후 선택 가능</option></select>
       </label>
       <button class="p" id="recAgain" style="background:#0ca678;border-color:#0ca678">5세트 뽑기</button>
+    </div>
+  </div>
+  <div class="meth">
+    <div class="mt"><b>④ 소수 개수 맞춰 뽑기</b><span class="small"> 소수(2·3·5·7·11·13·17·19·23·29·31·37·41·43)가 정한 개수만큼 들어가게</span></div>
+    <div class="row">
+      <label class="small">소수 개수
+        <select id="pk"><option value="auto" selected>실제 확률대로 섞기</option><option value="2">2개 (가장 흔함 35%)</option><option value="1">1개 (29%)</option><option value="3">3개 (20%)</option><option value="0">0개 (9%)</option><option value="4">4개 (5.7%)</option><option value="5">5개 (0.8%)</option><option value="6">6개 (0.04%)</option></select>
+      </label>
+      <label class="small">번호 고르는 방식
+        <select id="pw"><option value="u" selected>균등</option><option value="f">출현 빈도 가중</option></select>
+      </label>
+      <button class="p" id="pcntGo" style="background:#12b886;border-color:#12b886">5세트 뽑기</button>
     </div>
   </div>
   <div id="out" style="margin-top:10px"></div>
@@ -703,6 +715,29 @@ function deficitSets(ds, maxOv, alpha=0.7){
 $('dfc').onclick = () => {
   const a = +$('mixA').value, r = deficitSets(currentDraws(), +$('ov').value, a);
   render(r.sets, `부족분 ${Math.round(a*100)} : 이론 곡선 ${Math.round((1-a)*100)}으로 섞어서 만든 조합이에요. 이론 곡선은 완전 무작위일 때의 차이값 분포이고, 부족분은 그보다 덜 나온 차이예요. 지금 가장 부족한 차이: ${r.top.join(', ')}. 한 번 쓸 때마다 그 차이의 부족분을 줄여서 세트마다 다른 차이가 채워져요.`);
+};
+
+// ④ 소수 개수 맞춰 뽑기: k개는 소수 14개 중에서, 나머지는 비소수(1 포함 31개)에서 뽑는다
+function primeCountSets(ds, maxOv, kSel, weighted){
+  const m = buildModel(ds), PR = [], NP = [];
+  for (let n=1;n<=45;n++) (isPrime(n) ? PR : NP).push(n);
+  const wt = n => weighted ? (m.freq[n] || 0) + 1 : 1;
+  const hyp = Array.from({length:7},(_,k)=>comb2(14,k)*comb2(31,6-k)/comb2(45,6));
+  const drawK = () => { let r = Math.random(), k = 0; while (k<6 && r>hyp[k]) { r -= hyp[k]; k++; } return k; };
+  const take = (arr, cnt) => { const a = arr.slice(), out = []; for (let i=0;i<cnt;i++){ let t = 0; a.forEach(x => t += wt(x)); let r = Math.random()*t, j = 0; while (j<a.length-1 && r>wt(a[j])) { r -= wt(a[j]); j++; } out.push(a.splice(j,1)[0]); } return out; };
+  const res = []; let guard = 0;
+  while (res.length < 5 && guard++ < 5000){
+    const k = kSel === 'auto' ? drawK() : +kSel;
+    const c = take(PR, k).concat(take(NP, 6-k)).sort((a,b)=>a-b);
+    if (!res.every(r => r.c.filter(x=>c.includes(x)).length <= maxOv)) continue;
+    res.push({c, s: 0, k});
+  }
+  return res;
+}
+$('pcntGo').onclick = () => {
+  const ds = currentDraws(), kSel = $('pk').value, w = $('pw').value === 'f';
+  const sets = primeCountSets(ds, +$('ov').value, kSel, w);
+  render(sets, `소수 개수: ${sets.map((r,i)=>'ABCDE'[i]+' '+r.k+'개').join(' · ')}. ${kSel==='auto'?'실제 확률(초기하분포)대로 소수 개수를 정해서':'소수 '+kSel+'개로 맞춰서'} ${w?'출현 빈도를 가중해':'균등하게'} 뽑았어요. 소수 개수를 맞춰도 당첨 확률은 어떤 조합이나 똑같아요.`);
 };
 $('rnd').onclick = () => {
   const m = buildModel(currentDraws());
