@@ -194,7 +194,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v12</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v13</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -270,6 +270,17 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div id="primeFac"></div>
   <div class="small" style="font-weight:700;margin:12px 0 4px">③ 최근 10회 인수분해</div>
   <div id="primeRecent"></div>
+</div>
+
+<div class="card">
+  <h2>복소수 분석 (원 위의 번호)</h2>
+  <div class="small" style="margin-bottom:8px">번호 n을 복소평면 단위원 위의 점 z<sub>n</sub> = e<sup>2πi·n/45</sup> = cos(8°·n) + i·sin(8°·n)으로 보내요. 한 회차의 6개 번호를 복소수로 더한 S = z<sub>a</sub>+…+z<sub>f</sub>의 크기와 방향이 무작위일 때와 다른지 봐요.</div>
+  <div class="small" style="font-weight:700;margin:4px 0">① 회차별 합 S의 위치 (점 하나 = 1회차)</div>
+  <div id="cxPlot"></div>
+  <div class="small" style="font-weight:700;margin:12px 0 4px">② 크기 |S|² 분포</div>
+  <div id="cxHist"></div>
+  <div class="small" style="font-weight:700;margin:12px 0 4px">③ 번호 빈도의 주파수 스펙트럼 (푸리에 변환)</div>
+  <div id="cxSpec"></div>
 </div>
 
 <div class="card">
@@ -545,7 +556,7 @@ function drawStats(m){
   $('gapHist').innerHTML = h;
 }
 
-function refresh(){ drawStats(buildModel(currentDraws())); drawPrimes(currentDraws()); }
+function refresh(){ drawStats(buildModel(currentDraws())); drawPrimes(currentDraws()); drawComplex(currentDraws()); }
 const PRIMES = [2,3,5,7,11,13,17,19,23,29,31,37,41,43];
 const isPrime = n => PRIMES.includes(n);
 function factorStr(n){
@@ -554,6 +565,59 @@ function factorStr(n){
   for (const p of PRIMES){ if (p*p > m && m > 1) break; let e = 0; while (m % p === 0){ m /= p; e++; } if (e) out.push(e > 1 ? p + '<sup>' + e + '</sup>' : '' + p); }
   if (m > 1) out.push('' + m);
   return out.join('×');
+}
+
+const CXC = Array.from({length:46},(_,n)=>Math.cos(2*Math.PI*n/45)), CXS = Array.from({length:46},(_,n)=>Math.sin(2*Math.PI*n/45));
+let CXSIM = null;
+function cxSim(){   // 완전 무작위 6개 뽑기 10만 번의 |S|² (고정 시드, 기준 분포)
+  if (CXSIM) return CXSIM;
+  let a = 123456789; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a>>>15, 1|a); t = t + Math.imul(t ^ t>>>7, 61|t) ^ t; return ((t ^ t>>>14)>>>0)/4294967296; };
+  const M = 100000, out = new Float64Array(M), pool = Array.from({length:45},(_,i)=>i+1);
+  for (let m=0; m<M; m++){
+    let re=0, im=0;
+    for (let i=0;i<6;i++){ const j = i + Math.floor(rnd()*(45-i)); const t = pool[i]; pool[i]=pool[j]; pool[j]=t; re += CXC[pool[i]]; im += CXS[pool[i]]; }
+    out[m] = re*re + im*im;
+  }
+  return CXSIM = out.sort();
+}
+function drawComplex(ds){
+  const T = ds.length, E2 = 6*39/44;                      // E|S|² = 6·39/44 (비복원 추출)
+  const S = ds.map(d => { let re=0, im=0; d.forEach(n => { re += CXC[n]; im += CXS[n]; }); return [re, im]; });
+  // ① 산점도
+  const R = 6.2, pts = S.map(([x,y]) => `<circle cx="${x.toFixed(2)}" cy="${(-y).toFixed(2)}" r="0.09"/>`).join('');
+  $('cxPlot').innerHTML = `<svg viewBox="${-R} ${-R} ${2*R} ${2*R}" style="width:100%;max-width:340px;display:block;margin:0 auto;background:var(--cell);border:1px solid var(--line);border-radius:10px"><g stroke="var(--line)" stroke-width="0.04"><line x1="${-R}" y1="0" x2="${R}" y2="0"/><line x1="0" y1="${-R}" x2="0" y2="${R}"/></g><circle r="${Math.sqrt(E2).toFixed(3)}" fill="none" stroke="#f03e46" stroke-width="0.06" stroke-dasharray="0.3 0.25"/><g fill="#339af0" fill-opacity=".35">${pts}</g></svg><div class="small" style="margin-top:4px;text-align:center">빨간 점선: 반지름 √${E2.toFixed(2)} = ${Math.sqrt(E2).toFixed(2)} (무작위일 때 |S|의 제곱평균 크기)</div>`;
+  // ② |S|² 히스토그램 vs 시뮬레이션 기대
+  const sim = cxSim(), M = sim.length, mag = S.map(([x,y]) => x*x+y*y);
+  const EDG = [0,2,4,6,8,10,12,14,16,Infinity];
+  const bin = v => { for (let i=0;i<EDG.length-1;i++) if (v < EDG[i+1]) return i; };
+  const ob = new Array(9).fill(0), sb = new Array(9).fill(0);
+  mag.forEach(v => ob[bin(v)]++); for (let i=0;i<M;i++) sb[bin(sim[i])]++;
+  const ex = sb.map(c => c/M*T), mx = Math.max(...ob, ...ex), RH = 20, W = 80;
+  let h = '<div class="gwrap">';
+  for (let i=0;i<9;i++) h += `<div class="hbar"><span class="k" style="width:44px">${i<8?EDG[i]+'~'+EDG[i+1]:'16+'}</span><span class="trk"><span class="b" style="width:${ob[i]/mx*W}%"></span></span><span class="small cnt">${ob[i]}</span></div>`;
+  h += `<svg class="gth" style="left:52px;width:calc(100% - 96px)" viewBox="0 0 100 ${9*RH}" preserveAspectRatio="none"><polyline points="${ex.map((e,i)=>`${(e/mx*W).toFixed(2)},${i*RH+RH/2}`).join(' ')}" fill="none" stroke="#f03e46" stroke-width="2" stroke-dasharray="5 4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div>`;
+  // 카이제곱: 시뮬레이션 분위수로 10등분
+  const qs = Array.from({length:9},(_,i)=>sim[Math.floor((i+1)*M/10)-1]), qc = new Array(10).fill(0);
+  mag.forEach(v => { let k=0; while (k<9 && v > qs[k]) k++; qc[k]++; });
+  const chi = qc.reduce((a,c)=>a+(c-T/10)**2/(T/10),0), pq = chiP(chi, 9);
+  const mean = mag.reduce((a,b)=>a+b,0)/T;
+  let sx=0, sy=0; S.forEach(([x,y]) => { const r = Math.hypot(x,y)||1; sx += x/r; sy += y/r; });
+  const Rr = Math.hypot(sx,sy)/T, pr = Math.exp(-T*Rr*Rr);
+  h += `<div class="small" style="margin-top:4px">|S|² 평균 ${mean.toFixed(2)} (기대 ${E2.toFixed(2)}) · 10등분 카이제곱 ${chi.toFixed(1)}, p=${pq.toFixed(3)} → ${pq<0.05?'무작위와 다르다고 볼 수 있어요':'무작위와 구분되지 않아요'}<br>방향 쏠림(레일리 검정) R=${Rr.toFixed(3)}, p=${Math.min(1,pr).toFixed(3)} → ${pr<0.05?'특정 방향으로 쏠려 있어요':'방향도 고르게 퍼져 있어요'}</div>`;
+  $('cxHist').innerHTML = h;
+  // ③ 번호 빈도의 푸리에 스펙트럼: F_k = Σ_회차 S_k, 무작위면 |F_k|²/(T·E2) ~ 지수분포(평균 1)
+  const rows = [];
+  for (let k=1;k<=22;k++){
+    let re=0, im=0; ds.forEach(d => d.forEach(n => { const a = 2*Math.PI*k*n/45; re += Math.cos(a); im += Math.sin(a); }));
+    rows.push((re*re+im*im)/(T*E2));
+  }
+  const th95 = -Math.log(0.05), thB = -Math.log(0.05/22), m3 = Math.max(...rows, thB*1.05), W3 = 92;
+  let g = '<div class="gwrap">';
+  rows.forEach((r,i) => g += `<div class="hbar"><span class="k">k=${i+1}</span><span class="trk"><span class="b" style="width:${r/m3*W3}%;${r>thB?'background:#f03e46':''}"></span></span><span class="small cnt">${r.toFixed(2)}</span></div>`);
+  g += `<svg class="gth" viewBox="0 0 100 ${22*RH}" preserveAspectRatio="none"><line x1="${th95/m3*W3}" y1="0" x2="${th95/m3*W3}" y2="${22*RH}" stroke="#f08c00" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/><line x1="${thB/m3*W3}" y1="0" x2="${thB/m3*W3}" y2="${22*RH}" stroke="#f03e46" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg></div>`;
+  const hit = rows.filter(r => r > th95).length, hitB = rows.filter(r => r > thB).length;
+  g += `<div class="small" style="margin-top:4px">k번째 주파수 = 번호가 k바퀴 주기로 쏠렸는지 보는 값이에요. 무작위면 평균 1.0이고, <span style="color:#f08c00;font-weight:700">주황선</span>(${th95.toFixed(1)})은 한 칸의 95% 기준, <span style="color:#f03e46;font-weight:700">빨간선</span>(${thB.toFixed(1)})은 22칸을 동시에 볼 때의 기준이에요. 주황선 초과 ${hit}칸(무작위여도 약 1.1칸은 나와요), 빨간선 초과 ${hitB}칸.</div>`;
+  $('cxSpec').innerHTML = g;
 }
 function drawPrimes(ds){
   const T = ds.length, TOT = comb2(45,6);
