@@ -17,8 +17,8 @@ html[data-theme=dark]{--bg:#0f1218;--card:#1a1f2b;--ink:#e8ebf2;--mute:#98a1b5;-
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 input,select,textarea{font-size:16px !important}
-html{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
-body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
+html,body{overflow-x:clip;max-width:100%;overscroll-behavior-x:none}
+@supports not (overflow-x:clip){html,body{overflow-x:hidden}}
 body{touch-action:pan-y}
 .map-wrap,.rlist,.pop-card,.heat-wrap{touch-action:pan-x pan-y}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
@@ -194,7 +194,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky</h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v11</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
