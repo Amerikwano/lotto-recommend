@@ -2,7 +2,10 @@ name: 업데이트 및 배포
 
 on:
   schedule:
-    - cron: "0 1 * * 0"   # 매주 일요일 10:00 KST (토요일 추첨 이후)
+    - cron: "40 12 * * 6"  # 토요일 21:40 KST (로또 추첨 직후)
+    - cron: "30 13 * * 6"  # 토요일 22:30 KST (한 번 더, 지연 대비)
+    - cron: "30 11 * * 4"  # 목요일 20:30 KST (연금복권 추첨 직후)
+    - cron: "0 1 * * 0"   # 매주 일요일 10:00 KST (놓친 경우 보완)
   push:
     branches: [main]
   workflow_dispatch:
