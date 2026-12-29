@@ -6,13 +6,20 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 JSON_PATH = ROOT / "data" / "draws.json"
 JS_PATH = ROOT / "data" / "draws.js"
 SRC = "https://raw.githubusercontent.com/smok95/lotto/main/results/all.json"
-DH = "https://www.dhlottery.co.kr/common.do?method=getLottoNumber&drwNo={}"
+DH = "https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchLtEpsd={}"   # 동행복권 신규 공식 주소 (옛 common.do 방식은 이전됨)
 
 
-def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "lotto-app-updater"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)
+def get(url, tries=3):
+    import time
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "lotto-app-updater"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.load(r)
+        except Exception:
+            if i == tries - 1:
+                raise
+            time.sleep(2 * (i + 1))   # 일시적인 연결 끊김은 잠깐 쉬고 다시 시도
 
 
 def load_current():
@@ -82,13 +89,16 @@ def main():
         except Exception as e:
             print("dhlottery check stopped:", e, file=sys.stderr)
             break
-        if j.get("returnValue") != "success":
-            break
-        nums = sorted(j[f"drwtNo{i}"] for i in range(1, 7))
+        rows = ((j or {}).get("data") or {}).get("list") or []
+        r = next((x for x in rows if x.get("ltEpsd") == no), None)
+        if not r:
+            break   # 아직 추첨 전이거나 없는 회차
+        nums = sorted(r[f"tm{i}WnNo"] for i in range(1, 7))
         if not valid(nums):
             break
+        ymd = str(r.get("ltRflYmd") or "")
         by_no[no] = nums
-        meta[no] = (j.get("bnusNo"), j.get("drwNoDate"))
+        meta[no] = (r.get("bnsWnNo"), f"{ymd[:4]}-{ymd[4:6]}-{ymd[6:]}" if len(ymd) == 8 else None)
         no += 1
 
     if not by_no:
