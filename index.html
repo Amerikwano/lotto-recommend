@@ -42,6 +42,18 @@ button.p:disabled{opacity:.5}
 .small{font-size:12px;color:var(--mute)}
 .hbar{display:flex;align-items:center;gap:8px;font-size:12px;margin:2px 0}
 .hbar span.k{width:34px;text-align:right;color:var(--mute)}
+.btbest{border:1px solid #12b886;border-radius:12px;padding:10px 12px;margin:10px 0}
+.btbest .nm{font-size:18px;font-weight:800;margin:2px 0}
+.btall tr.best td{background:rgba(18,184,134,.14)}
+.btall td:first-child,.btall td:first-child .small{white-space:nowrap}
+.btall td:first-child .small{font-size:11px}
+.st.btall{font-size:12px}
+.st.btall th,.st.btall td{padding-left:3px;padding-right:3px}
+.st.btall th{font-size:11px;white-space:nowrap}
+@media (max-width:350px){.st.btall th,.btall td:first-child,.btall td:first-child .small{white-space:normal}}
+.btguide{margin-top:12px}
+.btguide dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;margin:0;font-size:12px;color:var(--mute)}
+.btguide dt{font-weight:700;color:var(--ink)} .btguide dd{margin:0}
 #out{scroll-margin-top:12px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px}
 .hdr{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--bg);padding:env(safe-area-inset-top) 0 0;}
@@ -196,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v23</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v24</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -1117,12 +1129,18 @@ $('bt').onclick = async () => {
 $('btStop').onclick = () => { btStop = true; };
 $('btMethod').onchange = () => { const t = BT_DESC[$('btMethod').value]; $('btDesc').innerHTML = t || ''; $('btDesc').style.display = t ? '' : 'none'; };
 function renderBtAll(out, n){
-  const sig = out.filter(o => o.st.p < 0.05/out.length);
-  $('btOut').innerHTML = `<table class="st"><tr class="small"><th>방식</th><th>평균 위치</th><th>상위 10%</th><th>z</th><th>p</th></tr>` +
-    out.map(({k,st}) => `<tr><td>${BT_NAMES[k]}</td><td>${(st.mean*100).toFixed(1)}%</td><td>${st.hits[2]}회</td><td>${st.z.toFixed(2)}</td><td>${st.p.toFixed(3)}</td></tr>`).join('') +
-    `</table><div class="small" style="margin-top:8px">최근 ${n.toLocaleString()}회 검증. 무작위면 평균 위치 50%, 상위 10% 이내 ${(n*0.1).toFixed(0)}회예요. 평균 위치가 <b>작을수록</b>(z가 음수일수록) 당첨 조합을 앞쪽에 세운 거예요. ` +
-    (sig.length ? `${out.length}개를 동시에 비교한 기준(p&lt;${(0.05/out.length).toFixed(3)})을 넘은 방식: <b>${sig.map(o => BT_NAMES[o.k]+(o.st.z<0?' (앞쪽)':' (뒤쪽)')).join(', ')}</b>`
-                : `${out.length}개를 동시에 비교한 기준(p&lt;${(0.05/out.length).toFixed(3)})을 넘은 방식이 없어서, <b>모두 무작위와 구분되지 않아요</b>.`) + '</div>';
+  const cut = 0.05/out.length, best = out.reduce((a,b) => b.st.mean < a.st.mean ? b : a), exp = n*0.1, B = best.st;
+  const real = B.p < cut && B.z < 0;
+  const say = st => st.p < cut ? (st.z < 0 ? '뚜렷하게 앞쪽' : '뚜렷하게 뒤쪽') : Math.abs(st.mean-0.5) < 0.01 ? '거의 같음' : st.z < 0 ? '조금 앞쪽' : '조금 뒤쪽';
+  $('btOut').innerHTML = `<div class="btbest"><div class="small">최근 ${n.toLocaleString()}회에서 가장 좋았던 방식</div><div class="nm">🏆 ${BT_NAMES[best.k]}</div>
+    <div class="small">당첨 조합을 평균 <b>상위 ${(B.mean*100).toFixed(1)}%</b> 위치에 세웠어요 (무작위 50%).<br>${real ? '우연으로 보기 어려운 차이예요. 회차 수를 바꿔도 그대로인지 확인해 보세요.' : B.mean < 0.5 ? '다만 <b>우연으로도 나올 수 있는 차이</b>라, 다음 회차에도 좋다는 뜻은 아니에요.' : '하지만 무작위보다 나은 방식은 없었어요.'}</div></div>
+  <table class="st btall"><tr class="small"><th>방식</th><th>평균 위치</th><th>상위 10%</th><th>z</th><th>p</th></tr>` +
+    out.map(({k,st}) => `<tr${k===best.k?' class="best"':''}><td>${BT_NAMES[k].replace(' (③ 포함)','·③')}<div class="small">${say(st)}</div></td><td>${(st.mean*100).toFixed(1)}%</td><td>${st.hits[2]}회</td><td>${st.z.toFixed(2)}</td><td>${st.p.toFixed(3)}</td></tr>`).join('') +
+    `</table><div class="btguide"><div class="small" style="margin-bottom:6px"><b style="color:var(--ink)">보는 법</b> · 모든 조합을 점수순으로 줄 세우고, 실제 당첨 조합이 몇 번째였는지 봐요.</div>
+    <dl><dt>평균 위치</dt><dd>줄의 어디쯤 있었나. <b>작을수록 좋아요</b> (무작위 50%)</dd>
+    <dt>상위 10%</dt><dd>앞쪽 10% 안에 든 횟수. <b>많을수록 좋아요</b> (무작위 약 ${exp % 1 ? exp.toFixed(1) : exp}회)</dd>
+    <dt>z</dt><dd>무작위에서 벗어난 정도. <b>음수로 클수록 좋아요</b> (보통 ±2 안쪽)</dd>
+    <dt>p</dt><dd>우연히 이만큼 벗어날 확률. <b>${cut.toFixed(3)}보다 작아야</b> 의미 있게 봐요${out.length>1?` (${out.length}개를 한꺼번에 비교해서 기준이 엄격해요)`:''}</dd></dl></div>`;
 }
 $('recAgain').onclick = runRec;
 function applyRecState(setNum){   // 선택한 모델의 백테스트 기준값을 ③에 채움
