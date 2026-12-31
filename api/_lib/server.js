@@ -116,64 +116,22 @@ function sampleSets(m, maxOv, count, rnd){
   return res;
 }
 
-// ---------- 부족한 차이 채우기 ----------
-const comb = (n, k) => { if (k<0||k>n) return 0; let r = 1; for (let i=1;i<=k;i++) r = r*(n-k+i)/i; return r; };
-function deficitSets(ds, maxOv, alpha, count, rnd){
-  const T = ds.length, c = countsOf(ds), tot = comb(45,6);
-  const obsG = new Array(N+2).fill(0);
-  for (let i=1;i<=5;i++) c.gaps[i].forEach((v,k) => { obsG[k] += v; });
-  const dG = new Array(N+2).fill(0), dF = new Array(N+2).fill(0), eG = new Array(N+2).fill(0), eF = new Array(N+2).fill(0);
-  for (let k=1;k<=40;k++){ eG[k] = T*(45-k)*comb(44-k,4)/tot; dG[k] = eG[k] - obsG[k]; }
-  for (let a=1;a<=40;a++){ eF[a] = T*comb(45-a,5)/tot; dF[a] = eF[a] - c.gaps[0][a]; }
-  const top = dG.map((v,k) => ({gap:k, shortfall: Math.round(v*10)/10})).slice(1,41).filter(x => x.shortfall > 0).sort((x,y) => y.shortfall-x.shortfall).slice(0,5);
-  const pick = (lo, hi, d, e) => {
-    let sd = 0, se = 0;
-    for (let v=lo; v<=hi; v++){ sd += Math.max(0,d[v]); se += e[v]; }
-    const w = []; let tot2 = 0;
-    for (let v=lo; v<=hi; v++){ const x = alpha*(sd>0 ? Math.max(0,d[v])/sd : 0) + (1-alpha)*(se>0 ? e[v]/se : 1/(hi-lo+1)) + 1e-9; w.push(x); tot2 += x; }
-    let r = rnd()*tot2, i = 0; while (i < w.length-1 && r > w[i]) { r -= w[i]; i++; }
-    return lo + i;
-  };
-  const res = []; let guard = 0;
-  while (res.length < count && guard++ < 5000){
-    const cc = [pick(1,40,dF,eF)], used = [];
-    for (let i=1;i<6;i++){ const k = pick(1, 45-(5-i)-cc[i-1], dG, eG); used.push(k); cc.push(cc[i-1]+k); }
-    if (!res.every(r => overlap(r.c, cc) <= maxOv)) continue;
-    dF[cc[0]] -= 1; used.forEach(k => { dG[k] -= 1; });
-    res.push({c: cc});
-  }
-  return {sets: res, shortfalls: top};
-}
-function deficitModelFrom(c, alpha){
-  const T = c.T, tot = comb(45,6), obsG = new Array(N+2).fill(0);
-  for (let i=1;i<=5;i++) c.gaps[i].forEach((v,k) => { obsG[k] += v; });
-  const EPS = 1e-9, mk = () => new Float64Array(N+2).fill(Math.log(EPS));
-  const mix = (e, o) => { let sd = 0, se = 0; for (let v=1; v<=40; v++){ sd += Math.max(0, e[v]-o[v]); se += e[v]; }
-    return v => alpha*(sd>0 ? Math.max(0,e[v]-o[v])/sd : 0) + (1-alpha)*e[v]/se + EPS; };
-  const eG = [], eF = [];
-  for (let v=1; v<=40; v++){ eG[v] = T*(45-v)*comb(44-v,4)/tot; eF[v] = T*comb(45-v,5)/tot; }
-  const pG = mix(eG, obsG), pF = mix(eF, c.gaps[0]);
-  const lg0 = mk(), lgk = mk();
-  for (let v=1; v<=40; v++){ lg0[v] = Math.log(pF(v)); lgk[v] = Math.log(pG(v)); }
-  return {lnum: new Float64Array(N+2), lgap: [lg0, lgk, lgk, lgk, lgk, lgk, new Float64Array(N+2)]};
-}
-
 // ---------- 상위 N개 조합에서 뽑기 ----------
 const NB = 120000, OFF = 120, SC = 1000;
 const bin = s => { const b = Math.floor((s+OFF)*SC); return b < 0 ? 0 : b >= NB ? NB-1 : b; };
-function poolModel(ds, model, alpha){   // 모델과 점수 히스토그램은 데이터가 같으면 재사용
-  const key = `pool:${model}:${alpha}:${ds.length}`;
+function poolModel(ds){   // 모델과 점수 히스토그램은 데이터가 같으면 재사용
+  const key = `pool:${ds.length}`;
   const store = lottoDraws().derived;
   if (!store[key]){
-    const m = model === 'deficit' ? deficitModelFrom(countsOf(ds), alpha) : modelFrom(countsOf(ds));
+    const m = modelFrom(countsOf(ds));
     const hist = new Uint32Array(NB);
     enumerate(m, s => { hist[bin(s)]++; });
     store[key] = {m, hist};
   }
   return store[key];
 }
-function poolSets(ds, topN, maxOv, count, model, alpha, rnd){
-  const {m, hist} = poolModel(ds, model, alpha);
+function poolSets(ds, topN, maxOv, count, rnd){
+  const {m, hist} = poolModel(ds);
   let cum = 0, tb = NB-1;
   for (let b=NB-1; b>=0; b--){ cum += hist[b]; if (cum >= topN){ tb = b; break; } }
   const R = 200, res = []; let seen = 0;
@@ -265,12 +223,6 @@ const enumParam = (q, name, def, list) => {
   if (!list.includes(v)) throw new HttpError(400, `${name} 는 ${list.join(' | ')} 중 하나여야 합니다.`);
   return v;
 };
-const floatParam = (q, name, def, lo, hi) => {
-  if (q.get(name) === null || q.get(name) === '') return def;
-  const v = Number(q.get(name));
-  if (!isFinite(v) || v < lo || v > hi) throw new HttpError(400, `${name} 는 ${lo}~${hi} 사이의 숫자여야 합니다.`);
-  return v;
-};
 const lottoRange = q => { const k = intParam(q, 'range', 0, 0, 100000); const all = lottoDraws().v.map(d => d.n); return k ? all.slice(-k) : all; };
 const gapsOf = c => c.map((x,i) => x - (i ? c[i-1] : 0));
 const setOut = r => ({numbers: r.c, gaps: gapsOf(r.c), ...(r.rank ? {modelRank: r.rank, modelRankPercent: Math.round(r.rank/TOTAL*10000)/100} : {}), ...(r.s !== undefined ? {score: Math.round(r.s*1000)/1000} : {})});
@@ -286,7 +238,7 @@ route('GET', /^\/$/, () => ({
     'GET  /api/lotto/draws?from=&to=&limit=',
     'GET  /api/lotto/draws/{round}',
     'GET  /api/lotto/next',
-    'GET  /api/lotto/recommend?method=prob|random|deficit|pool&count=5&overlap=3&range=0&mix=0.7&n=1000000&model=prob|deficit&seed=',
+    'GET  /api/lotto/recommend?method=prob|random|pool&count=5&overlap=3&range=0&n=1000000&seed=',
     'GET  /api/lotto/stats?range=0',
     'POST /api/lotto/check   {"numbers":[1,2,3,4,5,6],"round":1254}',
     'GET  /api/pension/latest',
@@ -318,18 +270,16 @@ route('GET', /^\/api\/lotto\/stats$/, (q) => {
 });
 
 route('GET', /^\/api\/lotto\/recommend$/, (q) => {
-  const method = enumParam(q, 'method', 'prob', ['prob', 'random', 'deficit', 'pool']);
+  const method = enumParam(q, 'method', 'prob', ['prob', 'random', 'pool']);
   const count = intParam(q, 'count', 5, 1, 10), maxOv = intParam(q, 'overlap', 3, 0, 5);
   const ds = lottoRange(q), rnd = makeRng(q.get('seed')), nd = nextLotto();
   const base = {round: nd.round, method, disclaimer: DISCLAIMER, params: {count, overlap: maxOv, rounds: ds.length}};
   if (method === 'prob') return {...base, sets: pickDiverse(topCombos(modelFrom(countsOf(ds))), maxOv, count).map(setOut)};
   if (method === 'random') return {...base, sets: sampleSets(modelFrom(countsOf(ds)), maxOv, count, rnd).map(setOut)};
-  const mix = floatParam(q, 'mix', 0.7, 0, 1);
-  if (method === 'deficit'){ const r = deficitSets(ds, maxOv, mix, count, rnd); return {...base, params: {...base.params, mix}, topShortfalls: r.shortfalls, sets: r.sets.map(setOut)}; }
-  const topN = intParam(q, 'n', 1000000, 5, TOTAL), model = enumParam(q, 'model', 'prob', ['prob', 'deficit']);
+  const topN = intParam(q, 'n', 1000000, 5, TOTAL), model = enumParam(q, 'model', 'prob', ['prob']);
   const all = lottoDraws().v.map(d => d.n);
-  const r = poolSets(all, topN, maxOv, count, model, mix, rnd);   // 풀 방식은 항상 전체 회차로 학습
-  return {...base, params: {count, overlap: maxOv, rounds: all.length, topN, model, mix}, poolSize: r.poolSize, sets: r.sets.map(setOut)};
+  const r = poolSets(all, topN, maxOv, count, rnd);   // 풀 방식은 항상 전체 회차로 학습
+  return {...base, params: {count, overlap: maxOv, rounds: all.length, topN, model}, poolSize: r.poolSize, sets: r.sets.map(setOut)};
 });
 route('POST', /^\/api\/lotto\/check$/, (q, m, body) => {
   const nums = body && body.numbers;

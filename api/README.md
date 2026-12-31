@@ -52,17 +52,15 @@ GitHub Pages 는 서버 코드를 못 돌려서, 아래 중 하나로 API 를 �
 
 | 파라미터 | 기본 | 설명 |
 |---|---|---|
-| `method` | `prob` | `prob` 확률 최고 순 · `random` 가중 랜덤 · `deficit` 부족한 차이 채우기 · `pool` 상위 N개 조합에서 균등 추출 |
+| `method` | `prob` | `prob` 확률 최고 순 · `random` 가중 랜덤 · `pool` 상위 N개 조합에서 균등 추출 |
 | `count` | 5 | 세트 수 1~10 |
 | `overlap` | 3 | 세트끼리 겹칠 수 있는 최대 번호 수 0~5 |
 | `range` | 0 | 최근 N회만 분석(0=전체). `pool` 은 항상 전체 회차 |
-| `mix` | 0.7 | `deficit`·`pool(model=deficit)` 의 부족분 비율(0~1, 나머지는 이론 곡선) |
 | `n` | 1000000 | `pool` 의 상위 N개(5~8,145,060) |
-| `model` | `prob` | `pool` 의 점수 모델 `prob` / `deficit` |
 | `seed` | - | 난수 시드 |
 
 ```bash
-curl 'localhost:8787/api/lotto/recommend?method=deficit&count=3&seed=1&pretty'
+curl 'localhost:8787/api/lotto/recommend?method=random&count=3&seed=1&pretty'
 curl 'localhost:8787/api/lotto/recommend?method=pool&n=100000'
 curl -X POST localhost:8787/api/lotto/check -H 'Content-Type: application/json' -d '{"numbers":[24,33,36,39,41,43],"round":1254}'
 ```
