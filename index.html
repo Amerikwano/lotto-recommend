@@ -208,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v25</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v26</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -229,9 +229,9 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
     </label>
   </div>
   <div class="meth" style="border-color:var(--acc)">
-    <div class="mt"><b>★ 종합 5세트</b><span class="small"> ①~⑤를 하나씩, 각 파트에서 가장 확률 높은 조합 1세트씩 모아서</span></div>
+    <div class="mt"><b>★ 종합 5세트</b><span class="small"> ①~⑤를 하나씩, 각 파트에서 점수가 가장 좋은 조합 1세트씩 모아서</span></div>
     <div class="row">
-      <button class="p" id="comboGo" style="width:100%">파트별 최고 확률 5세트</button>
+      <button class="p" id="comboGo" style="width:100%">파트별 최고 5세트</button>
     </div>
   </div>
   <div class="meth">
@@ -242,19 +242,10 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
     </div>
   </div>
   <div class="meth">
-    <div class="mt"><b>② 부족한 차이 채우기</b><span class="small"> 이론 곡선보다 덜 나온 차이를 우선 사용</span></div>
-    <div class="row">
-      <label class="small">섞는 비율
-        <select id="mixA"><option value="0.7" selected>부족분 70 : 곡선 30</option><option value="0.5">부족분 50 : 곡선 50</option><option value="0.3">부족분 30 : 곡선 70</option></select>
-      </label>
-      <button class="p" id="dfc" style="background:#e8590c;border-color:#e8590c">5세트 뽑기</button>
-    </div>
-  </div>
-  <div class="meth">
-    <div class="mt"><b>③ 상위 N개 조합에서 뽑기</b><span class="small"> 전체 8,145,060개 중 모델 점수 상위 N개 안에서 균등하게. N이 클수록 무작위에 가까워요.</span></div>
+    <div class="mt"><b>② 상위 N개 조합에서 뽑기</b><span class="small"> 전체 8,145,060개 중 모델 점수 상위 N개 안에서 균등하게. N이 클수록 무작위에 가까워요.</span></div>
     <div class="row">
       <label class="small">기준 모델
-        <select id="recModel"><option value="prob" selected>확률 모델 (①)</option><option value="deficit">부족한 차이 모델 (②)</option><option value="prime">소수 개수 모델 (④)</option><option value="fft">푸리에 모델 (⑤)</option></select>
+        <select id="recModel"><option value="prob" selected>확률 모델 (①)</option><option value="prime">소수 개수 모델 (③)</option><option value="fft">푸리에 모델 (④)</option></select>
       </label>
       <label class="small">상위 N개 (직접 입력)
         <input type="number" id="recNum" inputmode="numeric" min="5" max="8145060" step="1" value="1000000" style="font:inherit;width:140px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)">
@@ -266,7 +257,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
     </div>
   </div>
   <div class="meth">
-    <div class="mt"><b>④ 소수 개수 맞춰 뽑기</b><span class="small"> 소수(2·3·5·7·11·13·17·19·23·29·31·37·41·43)가 정한 개수만큼 들어가게</span></div>
+    <div class="mt"><b>③ 소수 개수 맞춰 뽑기</b><span class="small"> 소수(2·3·5·7·11·13·17·19·23·29·31·37·41·43)가 정한 개수만큼 들어가게</span></div>
     <div class="row">
       <label class="small">소수 개수
         <select id="pk"><option value="auto" selected>실제 확률대로 섞기</option><option value="2">2개 (가장 흔함 35%)</option><option value="1">1개 (29%)</option><option value="3">3개 (20%)</option><option value="0">0개 (9%)</option><option value="4">4개 (5.7%)</option><option value="5">5개 (0.8%)</option><option value="6">6개 (0.04%)</option></select>
@@ -278,13 +269,13 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
     </div>
   </div>
   <div class="meth">
-    <div class="mt"><b>⑤ 실험용 · 복소수(푸리에) 예측</b><span class="small"> 추적 카드와 같은 규칙. 검증 전이라 무작위와 똑같이 취급하세요.</span></div>
+    <div class="mt"><b>④ 실험용 · 복소수(푸리에) 예측</b><span class="small"> 추적 카드와 같은 규칙. 검증 전이라 무작위와 똑같이 취급하세요.</span></div>
     <div class="row">
       <button class="p" id="fftGo" style="background:#868e96;border-color:#868e96">5세트 뽑기</button>
     </div>
   </div>
   <div class="meth">
-    <div class="mt"><b>⑥ 덜 나눠 갖는 번호</b><span class="small"> 남들이 잘 안 고르는 번호로. 당첨 확률은 그대로지만, 1등이 되면 나눠 갖는 사람이 적은 편이에요.</span></div>
+    <div class="mt"><b>⑤ 덜 나눠 갖는 번호</b><span class="small"> 남들이 잘 안 고르는 번호로. 당첨 확률은 그대로지만, 1등이 되면 나눠 갖는 사람이 적은 편이에요.</span></div>
     <div class="row">
       <label class="small">인기도
         <select id="popQ"><option value="0.25" selected>하위 25% 안에서</option><option value="0.1">하위 10% 안에서</option></select>
@@ -353,7 +344,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div class="small" style="margin-bottom:8px">회차 하나를 뺀 <b>나머지 모든 당첨번호</b>로 번호·차이값 확률 모델을 만들고, 가능한 8,145,060개 조합을 점수순으로 줄 세웠을 때 <b>빼놓은 실제 당첨 조합이 몇 번째</b>에 오는지 기록해요. 무작위라면 평균 약 4,072,530번째(상위 50%)예요.</div>
   <div class="row" style="margin-bottom:8px">
     <label class="small">검증할 방식
-      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ③ 상위 N개)</option><option value="deficit">부족한 차이 채우기 (②)</option><option value="prime">소수 개수 (④)</option><option value="fft">복소수·푸리에 (⑤)</option><option value="pop">덜 나눠 갖는 번호 (⑥)</option><option value="mix">종합 (★)</option><option value="all">전체 비교</option></select>
+      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ② 상위 N개)</option><option value="prime">소수 개수 (③)</option><option value="fft">복소수·푸리에 (④)</option><option value="pop">덜 나눠 갖는 번호 (⑤)</option><option value="mix">종합 (★)</option><option value="all">전체 비교</option></select>
     </label>
   </div>
   <div class="small" id="btDesc" style="margin-bottom:8px;display:none"></div>
@@ -727,45 +718,8 @@ $('top').onclick = () => {
     b.disabled = false; b.textContent = '확률 최고 5세트';
   }, 20);
 };
-// 부족한 차이 채우기: 이론 곡선보다 덜 나온 차이값(부족분)을 우선 사용해 순서대로 번호를 쌓는다
 const comb2 = (n,k) => { if (k<0||k>n) return 0; let r=1; for (let i=1;i<=k;i++) r = r*(n-k+i)/i; return r; };
-function deficitSets(ds, maxOv, alpha=0.7){
-  const T = ds.length, c = countsOf(ds), tot = comb2(45,6);
-  const obsG = new Array(N+2).fill(0);
-  for (let i=1;i<=5;i++) c.gaps[i].forEach((v,k)=>{ obsG[k] += v; });
-  const dG = new Array(N+2).fill(0), dF = new Array(N+2).fill(0);
-  const eG = new Array(N+2).fill(0), eF = new Array(N+2).fill(0);   // 이론 기대값(매끄러운 곡선)
-  for (let k=1;k<=40;k++){ eG[k] = T*(45-k)*comb2(44-k,4)/tot; dG[k] = eG[k] - obsG[k]; }   // 차이 k가 이론보다 몇 번 덜 나왔나
-  for (let a=1;a<=40;a++){ eF[a] = T*comb2(45-a,5)/tot; dF[a] = eF[a] - c.gaps[0][a]; }   // 가장 작은 수가 a인 경우의 부족분
-  const top = dG.map((v,k)=>[k,v]).slice(1,41).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]).slice(0,5).map(x=>`+${x[0]}(${Math.round(x[1])}회 부족)`);
-  const pick = (lo,hi,d,e) => {
-    // 가중치 = α × (부족분 비율) + (1-α) × (이론 곡선 비율)  — 두 분포를 각각 합 1로 맞춰서 섞는다
-    let sd = 0, se = 0;
-    for (let v=lo; v<=hi; v++){ sd += Math.max(0,d[v]); se += e[v]; }
-    const w = []; let tot2 = 0;
-    for (let v=lo; v<=hi; v++){
-      const x = alpha*(sd>0 ? Math.max(0,d[v])/sd : 0) + (1-alpha)*(se>0 ? e[v]/se : 1/(hi-lo+1)) + 1e-9;
-      w.push(x); tot2 += x;
-    }
-    let r = Math.random()*tot2, i = 0; while (i<w.length-1 && r>w[i]) { r -= w[i]; i++; }
-    return lo + i;
-  };
-  const res = []; let guard = 0;
-  while (res.length < 5 && guard++ < 5000){
-    const cc = [pick(1,40,dF,eF)], used = [];
-    for (let i=1;i<6;i++){ const k = pick(1, 45-(5-i)-cc[i-1], dG, eG); used.push(k); cc.push(cc[i-1]+k); }
-    if (!res.every(r => r.c.filter(x=>cc.includes(x)).length <= maxOv)) continue;
-    dF[cc[0]] -= 1; used.forEach(k => { dG[k] -= 1; });                 // 쓴 만큼 부족분을 줄여 다음 세트는 다른 차이를 채움
-    res.push({c: cc, s: 0});
-  }
-  return {sets: res, top};
-}
-$('dfc').onclick = () => {
-  const a = +$('mixA').value, r = deficitSets(currentDraws(), +$('ov').value, a);
-  render(r.sets, `부족분 ${Math.round(a*100)} : 이론 곡선 ${Math.round((1-a)*100)}으로 섞어서 만든 조합이에요. 이론 곡선은 완전 무작위일 때의 차이값 분포이고, 부족분은 그보다 덜 나온 차이예요. 지금 가장 부족한 차이: ${r.top.join(', ')}. 한 번 쓸 때마다 그 차이의 부족분을 줄여서 세트마다 다른 차이가 채워져요.`, `② 부족한 차이 (부족분 ${Math.round(a*100)} : 곡선 ${Math.round((1-a)*100)})`);
-};
-
-// ④ 소수 개수 맞춰 뽑기: k개는 소수 14개 중에서, 나머지는 비소수(1 포함 31개)에서 뽑는다
+// ③ 소수 개수 맞춰 뽑기: k개는 소수 14개 중에서, 나머지는 비소수(1 포함 31개)에서 뽑는다
 function primeCountSets(ds, maxOv, kSel, weighted){
   const m = buildModel(ds), PR = [], NP = [];
   for (let n=1;n<=45;n++) (isPrime(n) ? PR : NP).push(n);
@@ -785,7 +739,7 @@ function primeCountSets(ds, maxOv, kSel, weighted){
 $('pcntGo').onclick = () => {
   const ds = currentDraws(), kSel = $('pk').value, w = $('pw').value === 'f';
   const sets = primeCountSets(ds, +$('ov').value, kSel, w);
-  render(sets, `소수 개수: ${sets.map((r,i)=>'ABCDE'[i]+' '+r.k+'개').join(' · ')}. ${kSel==='auto'?'실제 확률(초기하분포)대로 소수 개수를 정해서':'소수 '+kSel+'개로 맞춰서'} ${w?'출현 빈도를 가중해':'균등하게'} 뽑았어요. 소수 개수를 맞춰도 당첨 확률은 어떤 조합이나 똑같아요.`, r => `④ 소수 ${r.k}개`);
+  render(sets, `소수 개수: ${sets.map((r,i)=>'ABCDE'[i]+' '+r.k+'개').join(' · ')}. ${kSel==='auto'?'실제 확률(초기하분포)대로 소수 개수를 정해서':'소수 '+kSel+'개로 맞춰서'} ${w?'출현 빈도를 가중해':'균등하게'} 뽑았어요. 소수 개수를 맞춰도 당첨 확률은 어떤 조합이나 똑같아요.`, r => `③ 소수 ${r.k}개`);
 };
 
 // ---------- 복소수(푸리에) 예측 (실험, 규칙 고정: 직전 256회 · 센 주기 3개) ----------
@@ -843,7 +797,7 @@ $('fftGo').onclick = () => {
     c.sort((x,y)=>x-y);
     if (sets.every(q => q.c.filter(x=>c.includes(x)).length <= maxOv)) sets.push({c, s: 0});
   }
-  render(sets, '실험용: A는 추적 카드와 같은 고정 규칙(점수 상위 6개), B~E는 점수 상위 15개 안에서 점수 가중으로 뽑았어요. 효과가 검증되지 않았고, 당첨 확률은 어떤 조합이나 똑같아요.', (r,i) => i === 0 ? '⑤ 푸리에 예측 (고정 규칙)' : '⑤ 푸리에 예측 (가중)');
+  render(sets, '실험용: A는 추적 카드와 같은 고정 규칙(점수 상위 6개), B~E는 점수 상위 15개 안에서 점수 가중으로 뽑았어요. 효과가 검증되지 않았고, 당첨 확률은 어떤 조합이나 똑같아요.', (r,i) => i === 0 ? '④ 푸리에 예측 (고정 규칙)' : '④ 푸리에 예측 (가중)');
 };
 
 // ★ 종합 5세트: ①~⑤ 파트마다 가장 점수가 높은 조합 1개씩 (앞 세트와 겹침 제한)
@@ -851,40 +805,42 @@ $('comboGo').onclick = () => {
   const b = $('comboGo'); b.disabled = true; b.textContent = '계산 중…';
   setTimeout(() => {
     try {
-      const ds = currentDraws(), maxOv = +$('ov').value, alpha = +$('mixA').value, recM = $('recModel').value;
-      const mP = buildModel(ds), mD = deficitModelFrom(countsOf(ds), alpha);
-      const candP = topCombos(mP, 20000), candD = topCombos(mD, 4000);
+      const ds = currentDraws(), maxOv = +$('ov').value, recM = $('recModel').value;
+      const mP = buildModel(ds);
+      const candP = topCombos(mP, 20000);
       const sets = [], tags = [];
       const ok = c => sets.every(r => r.c.filter(x => c.includes(x)).length <= maxOv);
       const add = (tag, cd, mod) => { if (!cd){ tags.push(tag+' 없음'); return; } sets.push({c: cd.c, rank: mod ? rankOf(mod, scoreOf(mod, cd.c)) : 0, tag: '★ 종합 · ' + tag}); tags.push(tag); };
       const best = (cands, f) => cands.find(cd => ok(cd.c) && (!f || f(cd.c)));
       add('① 확률 최고', best(candP), mP);
-      add('② 부족한 차이 최고', best(candD), mD);
-      if (recM === 'fft'){   // ⑤가 푸리에 1위를 쓰므로 그것과도 겹침 제한을 지키는 다음 순위
+      if (recM === 'fft'){   // ④가 푸리에 1위를 쓰므로 그것과도 겹침 제한을 지키는 다음 순위
         const mF = fftModel(draws.length), top = fftTop(fftScores(draws.length)), cd = best(topCombos(mF, 4000), c => c.filter(x => top.includes(x)).length <= maxOv);
-        add('③ 푸리에 모델 다음 순위', cd, null); if (cd) sets[sets.length-1].rank = rankP(mF, PT0, scoreP(mF, PT0, cd.c));
+        add('② 푸리에 모델 다음 순위', cd, null); if (cd) sets[sets.length-1].rank = rankP(mF, PT0, scoreP(mF, PT0, cd.c));
       } else if (recM === 'prime'){
         const cd = best(candP, c => c.filter(isPrime).length === 2);
-        add('③ 소수 개수 모델 최고', cd, null); if (cd) sets[sets.length-1].rank = rankP(mP, P_ORDER, scoreP(mP, P_ORDER, cd.c));
-      } else add('③ ' + REC_NAMES[recM] + ' 모델 다음 순위', best(recM==='deficit'?candD:candP), recM==='deficit'?mD:mP);
-      add('④ 소수 2개(가장 흔함) 중 확률 최고', best(candP, c => c.filter(isPrime).length === 2), mP);
-      if (draws.length >= FFT_W){ const c = fftTop(fftScores(draws.length)); sets.push({c, rank: 0, tag: '★ 종합 · ⑤ 푸리에 예측'}); tags.push('⑤ 푸리에 예측(겹침 제한 제외)'); }
-      render(sets, tags.map((t,i)=>'ABCDE'[i]+'='+t).join(' · ') + '. ③은 기준 모델의 조합 중 앞 세트와 겹침 제한을 지키는 가장 높은 순위예요. 각 파트의 "최고"는 그 모델 점수가 가장 높다는 뜻이고, 당첨 확률은 어떤 조합이나 똑같아요.');
-    } finally { b.disabled = false; b.textContent = '파트별 최고 확률 5세트'; }
+        add('② 소수 개수 모델 최고', cd, null); if (cd) sets[sets.length-1].rank = rankP(mP, P_ORDER, scoreP(mP, P_ORDER, cd.c));
+      } else add('② ' + REC_NAMES[recM] + ' 모델 다음 순위', best(candP), mP);
+      add('③ 소수 2개(가장 흔함) 중 확률 최고', best(candP, c => c.filter(isPrime).length === 2), mP);
+      if (draws.length >= FFT_W){ const c = fftTop(fftScores(draws.length)); sets.push({c, rank: 0, tag: '★ 종합 · ④ 푸리에 예측'}); tags.push('④ 푸리에 예측(겹침 제한 제외)'); }
+      { const cd = best(topCombos(popModel(), 20000), c => !plainShape(c)); add('⑤ 덜 나눠 갖는 번호 최고', cd, null); if (cd) sets[sets.length-1].rank = popRank(cd.c); }
+      render(sets, tags.map((t,i)=>'ABCDE'[i]+'='+t).join(' · ') + '. ②는 기준 모델의 조합 중 앞 세트와 겹침 제한을 지키는 가장 높은 순위예요. 각 파트의 "최고"는 그 모델 점수가 가장 높다는 뜻이고, 당첨 확률은 어떤 조합이나 똑같아요.');
+    } finally { b.disabled = false; b.textContent = '파트별 최고 5세트'; }
   }, 20);
 };
-// ⑥ 덜 나눠 갖는 번호: 번호별 인기도(양수=인기). 제300~1255회 5등 당첨자 수로 추정, scripts/popularity.py 로 다시 계산
+// ⑤ 덜 나눠 갖는 번호: 번호별 인기도(양수=인기). 제300~1255회 5등 당첨자 수로 추정, scripts/popularity.py 로 다시 계산
 const POP = [0,12,9,20,19,17,8,29,10,21,17,25,26,4,-9,-14,-4,22,9,5,6,-10,-14,-7,6,7,-2,14,-14,-31,-14,0,-10,9,-4,-14,-25,-7,-8,-6,3,-20,-14,-24,-22,-23];
 const popOf = c => c.reduce((a,n) => a + POP[n], 0);
 const rand6 = () => { const a = Array.from({length:45},(_,i)=>i+1); for (let i=0;i<6;i++){ const j = i + Math.floor(Math.random()*(45-i)); [a[i],a[j]] = [a[j],a[i]]; } return a.slice(0,6).sort((x,y)=>x-y); };
+// 3연속·등간격 같은 눈에 띄는 모양은 사람들이 고르기 쉬워 제외
+const plainShape = c => { const g = c.slice(1).map((x,i) => x-c[i]); return g.some((x,i) => x===1 && g[i+1]===1) || g.every(x => x===g[0]); };
 let popRef = null;   // 무작위 조합 2만 개의 인기도(정렬) → 하위 몇 %인지 계산
 function popSets(q, maxOv){
   if (!popRef) popRef = Float64Array.from({length:20000}, () => popOf(rand6())).sort();
   const cut = popRef[Math.floor(q*popRef.length)-1], res = []; let guard = 0;
   while (res.length < 5 && guard++ < 200000){
-    const c = rand6(), v = popOf(c), g = c.slice(1).map((x,i) => x-c[i]);
+    const c = rand6(), v = popOf(c);
     if (v > cut) continue;
-    if (g.some((x,i) => x===1 && g[i+1]===1) || g.every(x => x===g[0])) continue;   // 3연속·등간격 같은 눈에 띄는 모양은 사람들이 고르기 쉬워 제외
+    if (plainShape(c)) continue;
     if (!res.every(r => r.c.filter(x=>c.includes(x)).length <= maxOv)) continue;
     let lo = 0, hi = popRef.length; while (lo < hi){ const m = (lo+hi)>>1; if (popRef[m] < v) lo = m+1; else hi = m; }
     res.push({c, s: 0, pct: Math.max(1, Math.ceil(lo/popRef.length*100))});
@@ -893,7 +849,7 @@ function popSets(q, maxOv){
 }
 $('popGo').onclick = () => {
   const q = +$('popQ').value;
-  render(popSets(q, +$('ov').value), `남들이 덜 고르는 조합 하위 ${q*100}% 안에서 무작위로 뽑았어요. 과거 검증에서 이런 번호가 당첨된 회차는 1등 당첨자가 예상보다 약 9% 적었어요. <b>당첨 확률은 어떤 조합이나 똑같고</b>, 당첨됐을 때 덜 나눠 가질 가능성만 커져요.`, r => `⑥ 덜 나눠 갖는 번호 (인기 하위 ${r.pct}%)`);
+  render(popSets(q, +$('ov').value), `남들이 덜 고르는 조합 하위 ${q*100}% 안에서 무작위로 뽑았어요. 과거 검증에서 이런 번호가 당첨된 회차는 1등 당첨자가 예상보다 약 9% 적었어요. <b>당첨 확률은 어떤 조합이나 똑같고</b>, 당첨됐을 때 덜 나눠 가질 가능성만 커져요.`, r => `⑤ 덜 나눠 갖는 번호 (인기 하위 ${r.pct}%)`);
 };
 $('rnd').onclick = () => {
   const m = buildModel(currentDraws());
@@ -951,32 +907,14 @@ function enumerate(m, cb){
 let btRows = [], btStop = false;
 const tick = () => new Promise(r => setTimeout(r));
 
-// 부족한 차이 채우기 모델: 가중치 = α×(부족분 비율) + (1-α)×(이론 곡선 비율) 을 확률로 보고, 조합 점수 = Σ log 확률
-function deficitModelFrom(c, alpha){
-  const T = c.T, tot = comb2(45,6), obsG = new Array(N+2).fill(0);
-  for (let i=1;i<=5;i++) c.gaps[i].forEach((v,k)=>{ obsG[k] += v; });
-  const EPS = 1e-9, mk = () => new Float64Array(N+2).fill(Math.log(EPS));
-  const mix = (e, o) => {
-    let sd = 0, se = 0;
-    for (let v=1; v<=40; v++){ sd += Math.max(0, e[v]-o[v]); se += e[v]; }
-    return v => alpha*(sd>0 ? Math.max(0,e[v]-o[v])/sd : 0) + (1-alpha)*e[v]/se + EPS;
-  };
-  const eG = [], eF = [], oF = c.gaps[0];
-  for (let v=1; v<=40; v++){ eG[v] = T*(45-v)*comb2(44-v,4)/tot; eF[v] = T*comb2(45-v,5)/tot; }
-  const pG = mix(eG, obsG), pF = mix(eF, oF);
-  const lg0 = mk(), lgk = mk();
-  for (let v=1; v<=40; v++){ lg0[v] = Math.log(pF(v)); lgk[v] = Math.log(pG(v)); }
-  return {lnum: new Float64Array(N+2), lgap: [lg0, lgk, lgk, lgk, lgk, lgk, new Float64Array(N+2)]};
-}
-
-// ---------- 순위 백테스트용 추가 모델 (④ 소수 · ⑤ 푸리에 · ★ 종합) ----------
-const BT_NAMES = {prob:'① 확률 (③ 포함)', deficit:'② 부족한 차이', prime:'④ 소수 개수', fft:'⑤ 푸리에', pop:'⑥ 덜 나눔', mix:'★ 종합'};
+// ---------- 순위 백테스트용 추가 모델 (③ 소수 · ④ 푸리에 · ★ 종합) ----------
+const BT_NAMES = {prob:'① 확률 (② 포함)', prime:'③ 소수 개수', fft:'④ 푸리에', pop:'⑤ 덜 나눔', mix:'★ 종합'};
 const BT_DESC = {
   prime: '소수 개수가 흔한 순서(2→1→3→0→4→5→6개)로 줄 세우고, 개수가 같으면 ① 확률 점수가 높은 순으로 세워요.',
   fft: '그 회차 <b>직전 256회</b>만으로 번호별 푸리에 점수를 구하고, 6개 점수의 합이 큰 순으로 세워요. 앞쪽 256회차는 검증할 수 없어요.',
-  pop: '남들이 덜 고르는 조합 순으로 세워요. ⑥은 당첨 번호를 맞히려는 방식이 아니라서 <b>평균 위치는 50% 근처가 정상</b>이에요. 효과는 당첨됐을 때 나눠 갖는 사람 수에 있어요(과거 검증에서 1등 당첨자가 예상보다 약 9% 적었어요).',
-  mix: '①·②·④·⑤ 점수를 흩어진 정도(표준편차)로 나눠 <b>같은 비중으로 합친</b> 점수예요. 번호 뽑기의 ★(파트별 1세트씩)와 달리, 순위를 하나로 매기려고 합친 것이에요.',
-  all: '여섯 방식을 같은 회차로 차례로 검증해서 표로 비교해요.'
+  pop: '남들이 덜 고르는 조합 순으로 세워요. ⑤는 당첨 번호를 맞히려는 방식이 아니라서 <b>평균 위치는 50% 근처가 정상</b>이에요. 효과는 당첨됐을 때 나눠 갖는 사람 수에 있어요(과거 검증에서 1등 당첨자가 예상보다 약 9% 적었어요).',
+  mix: '①·③·④·⑤ 점수를 흩어진 정도(표준편차)로 나눠 <b>같은 비중으로 합친</b> 점수예요. 번호 뽑기의 ★(파트별 1세트씩)와 달리, 순위를 하나로 매기려고 합친 것이에요.',
+  all: '다섯 방식을 같은 회차로 차례로 검증해서 표로 비교해요.'
 };
 const PCNT = Array.from({length:46}, (_,n) => isPrime(n) ? 1 : 0);
 const PHYP = Array.from({length:7}, (_,k) => comb2(14,k)*comb2(31,6-k)/comb2(45,6));
@@ -998,27 +936,28 @@ function rankP(m, pt, S){
 const PT0 = new Array(7).fill(0), GAP0 = Array.from({length:7}, () => new Float64Array(47));
 function fftModel(upto){ const sc = fftScores(upto), mx = Math.max(...sc.slice(1)); return {lnum: Float64Array.from({length:47}, (_,n) => n>=1 && n<=45 ? sc[n]-mx : 0), lgap: GAP0}; }
 let btSample = null;
-function mixModel(mP, mD, mF){
+function mixModel(mP, mO, mF){
   if (!btSample){ let a = 20241; const rnd = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a/4294967296; };
     btSample = Array.from({length:2000}, () => { const q = new Set(); while (q.size < 6) q.add(1+Math.floor(rnd()*45)); return [...q].sort((x,y)=>x-y); }); }
   const sd = (m, pt) => { const v = btSample.map(c => scoreP(m, pt, c)), u = v.reduce((a,b)=>a+b,0)/v.length; return Math.sqrt(v.reduce((a,b)=>a+(b-u)**2,0)/v.length) || 1; };
-  const wP = 1/sd(mP,PT0), wD = 1/sd(mD,PT0), wF = 1/sd(mF,PT0), wK = 1/sd({lnum:GAP0[0],lgap:GAP0}, P_LOG);
-  const add = (x,y,z) => Float64Array.from({length:47}, (_,i) => (x[i]||0)*wP + (y[i]||0)*wD + (z[i]||0)*wF);
-  return {m: {lnum: add(mP.lnum,mD.lnum,mF.lnum), lgap: mP.lgap.map((g,i) => add(g, mD.lgap[i], GAP0[i]))}, pt: P_LOG.map(v => v*wK)};
+  const wP = 1/sd(mP,PT0), wO = 1/sd(mO,PT0), wF = 1/sd(mF,PT0), wK = 1/sd({lnum:GAP0[0],lgap:GAP0}, P_LOG);
+  const add = (x,y,z) => Float64Array.from({length:47}, (_,i) => (x[i]||0)*wP + (y[i]||0)*wO + (z[i]||0)*wF);
+  return {m: {lnum: add(mP.lnum,mO.lnum,mF.lnum), lgap: mP.lgap.map((g,i) => add(g, GAP0[i], GAP0[i]))}, pt: P_LOG.map(v => v*wK)};
 }
-function rankExtra(method, k, d, cnt, alpha){   // k = 회차 인덱스, cnt = 그 회차를 뺀 집계
+const popModel = () => ({lnum: Float64Array.from({length:47}, (_,n) => n>=1 && n<=45 ? -31-POP[n] : 0), lgap: GAP0});
+function popRank(c){ const m = popModel(), S = scoreP(m, PT0, c); return Math.round((rankP(m, PT0, S) + rankP(m, PT0, S-0.5) - 1)/2); }
+function rankExtra(method, k, d, cnt){   // k = 회차 인덱스, cnt = 그 회차를 뺀 집계
   let m, pt = PT0;
   if (method === 'pop'){   // 인기도는 정수라 동점이 많음 → 동점 묶음의 한가운데 순위
-    m = {lnum: Float64Array.from({length:47}, (_,n) => n>=1 && n<=45 ? -31-POP[n] : 0), lgap: GAP0};
-    const S = scoreP(m, pt, d); return Math.round((rankP(m, pt, S) + rankP(m, pt, S-0.5) - 1)/2);
+    return popRank(d);
   }
   if (method === 'prime'){ m = modelFrom(cnt); pt = P_ORDER; }
   else if (method === 'fft') m = fftModel(k);
-  else { const x = mixModel(modelFrom(cnt), deficitModelFrom(cnt, alpha), fftModel(k)); m = x.m; pt = x.pt; }
+  else { const x = mixModel(modelFrom(cnt), popModel(), fftModel(k)); m = x.m; pt = x.pt; }
   return rankP(m, pt, scoreP(m, pt, d));
 }
 
-async function runRankBacktest(n, onProg, method='prob', alpha=0.7){
+async function runRankBacktest(n, onProg, method='prob'){
   const D = draws.length, base = countsOf(draws), start = D - n;
   btRows = []; btStop = false;
   const t0 = performance.now(); let tLast = t0;
@@ -1027,10 +966,10 @@ async function runRankBacktest(n, onProg, method='prob', alpha=0.7){
     const f = base.freq.slice(), g = base.gaps.map(x=>x.slice());   // 해당 회차를 뺀 나머지로 학습
     let prev = 0; d.forEach((x,i)=>{ f[x]--; g[i][x-prev]--; prev = x; }); g[6][N+1-prev]--;
     const cnt = {freq:f, gaps:g, T:D-1};
-    if (method === 'prob' || method === 'deficit'){
-      const m = method === 'deficit' ? deficitModelFrom(cnt, alpha) : modelFrom(cnt);
+    if (method === 'prob'){
+      const m = modelFrom(cnt);
       btRows.push({no:k+1, rank: rankOf(m, scoreOf(m, d))});
-    } else btRows.push({no:k+1, rank: rankExtra(method, k, d, cnt, alpha)});
+    } else btRows.push({no:k+1, rank: rankExtra(method, k, d, cnt)});
     if (performance.now() - tLast > 120){ tLast = performance.now(); onProg(btRows.length, n, performance.now()-t0); await tick(); }
   }
   return btRows;
@@ -1079,10 +1018,10 @@ function renderBt(st, secs){
 }
 
 // 모델 점수 상위 N개 조합(풀)에서만 균등하게 무작위로 5세트 뽑기
-const REC_NAMES = {prob:'확률', deficit:'부족한 차이', prime:'소수 개수', fft:'푸리에'};
-const recState = {prob: null, deficit: null, prime: null, fft: null};   // 모델별 백테스트 결과(기준값)
-function makeRecommendation(N, maxOv, model='prob', alpha=0.7){
-  const m = model === 'deficit' ? deficitModelFrom(countsOf(draws), alpha) : model === 'fft' ? fftModel(draws.length) : buildModel(draws);   // 모든 회차로 학습 → 다음 회차용
+const REC_NAMES = {prob:'확률', prime:'소수 개수', fft:'푸리에'};
+const recState = {prob: null, prime: null, fft: null};   // 모델별 백테스트 결과(기준값)
+function makeRecommendation(N, maxOv, model='prob'){
+  const m = model === 'fft' ? fftModel(draws.length) : buildModel(draws);   // 모든 회차로 학습 → 다음 회차용
   const prime = model === 'prime', pt = prime ? P_ORDER : PT0, Q = PCNT;
   const step = P_ORDER.map(v => prime ? v*0.12 : 0);   // 소수 개수 묶음마다 120점씩 벌려서(점수 범위보다 큼) 구간이 섞이지 않게
   const NB = prime ? 840000 : model === 'fft' ? 1000000 : 120000, OFF = prime ? 840 : model === 'fft' ? 10 : 120, SC = model === 'fft' ? 100000 : 1000;   // 점수를 0.001 단위로 나눠 N번째 점수 경계를 찾음
@@ -1122,21 +1061,21 @@ function runRec(){
   const N = readN();
   const b = $('recAgain'); b.disabled = true; b.textContent = '계산 중…';
   setTimeout(() => {
-    const model = $('recModel').value, r = makeRecommendation(N, +$('ov').value, model, +$('mixA').value);
-    render(r.sets, `제${nextDraw().no}회 · ${REC_NAMES[model]} 모델 점수 상위 <b>${fmtN(N)}개</b>(전체의 ${(N/TOTAL*100).toFixed(1)}%) 조합 중 무작위 추출.`+(r.sets.length<5?`<br>⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 '세트 간 겹침'을 늘려보세요.`:''), `③ 상위 N개 (${REC_NAMES[model]} 모델 상위 ${fmtN(N)}개)`);
+    const model = $('recModel').value, r = makeRecommendation(N, +$('ov').value, model);
+    render(r.sets, `제${nextDraw().no}회 · ${REC_NAMES[model]} 모델 점수 상위 <b>${fmtN(N)}개</b>(전체의 ${(N/TOTAL*100).toFixed(1)}%) 조합 중 무작위 추출.`+(r.sets.length<5?`<br>⚠️ 이 범위·겹침 설정에서는 조건에 맞는 조합이 ${r.sets.length}세트뿐이에요. N을 키우거나 '세트 간 겹침'을 늘려보세요.`:''), `② 상위 N개 (${REC_NAMES[model]} 모델 상위 ${fmtN(N)}개)`);
     b.disabled = false; b.textContent = '5세트 뽑기';
   }, 20);
 }
 
 $('bt').onclick = async () => {
   const b = $('bt'); b.disabled = true; $('btStop').style.display = ''; $('btOut').innerHTML = '';
-  const sel = +$('btn').value, method = $('btMethod').value, alpha = +$('mixA').value;
+  const sel = +$('btn').value, method = $('btMethod').value;
   const n = Math.min(sel || draws.length, draws.length - (['fft','mix','all'].includes(method) ? FFT_W : 50));   // 푸리에는 직전 256회가 있어야 함
   const t0 = performance.now();
   if (method === 'all'){
     const keys = Object.keys(BT_NAMES), out = [];
     for (const k of keys){
-      await runRankBacktest(n, (i,tt) => { $('btProg').textContent = `계산 중… ${BT_NAMES[k]} ${i}/${tt}회차 (${out.length+1}/${keys.length})`; }, k, alpha);
+      await runRankBacktest(n, (i,tt) => { $('btProg').textContent = `계산 중… ${BT_NAMES[k]} ${i}/${tt}회차 (${out.length+1}/${keys.length})`; }, k);
       if (btStop) break;
       out.push({k, st: btStats(btRows)});
     }
@@ -1145,20 +1084,17 @@ $('bt').onclick = async () => {
     if (out.length) renderBtAll(out, n);
     return;
   }
-  await runRankBacktest(n, (i,tt,ms)=>{ const eta = ms/i*(tt-i)/1000; $('btProg').textContent = `계산 중… ${i}/${tt}회차 (남은 시간 약 ${Math.ceil(eta)}초)`; }, method, alpha);
+  await runRankBacktest(n, (i,tt,ms)=>{ const eta = ms/i*(tt-i)/1000; $('btProg').textContent = `계산 중… ${i}/${tt}회차 (남은 시간 약 ${Math.ceil(eta)}초)`; }, method);
   const secs = (performance.now()-t0)/1000;
   $('btProg').textContent = btStop ? `중지됨 (${btRows.length}회차까지 기록)` : `완료 (${secs.toFixed(1)}초)`;
   $('btStop').style.display = 'none'; b.disabled = false;
   if (btRows.length >= 5){
     const st = btStats(btRows); renderBt(st, secs);
-    st.alpha = alpha; if (method in recState) recState[method] = st;
-    if (method === 'deficit'){
-      $('btOut').insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">부족한 차이 채우기</b> (부족분 ${Math.round(alpha*100)} : 곡선 ${Math.round((1-alpha)*100)}) 방식으로 같은 검증을 했어요. 조합 점수는 첫 번호와 5개 차이값의 혼합 확률로 계산했어요.</div>`);
-    }
-    if (BT_DESC[method]){ $('btOut').insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">${BT_NAMES[method]}</b> · ${BT_DESC[method]}</div>`); if (!(method in recState)) return; }   // ★ 종합은 ③의 기준 모델이 아님
+    if (method in recState) recState[method] = st;
+    if (BT_DESC[method]){ $('btOut').insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">${BT_NAMES[method]}</b> · ${BT_DESC[method]}</div>`); if (!(method in recState)) return; }   // ★ 종합은 ②의 기준 모델이 아님
     const opts = recOptions(st);
     $('recModel').value = method; applyRecState(true);
-    toast('백테스트 기준값을 번호 뽑기(③)에 반영했어요');
+    toast('백테스트 기준값을 번호 뽑기(②)에 반영했어요');
     $('btOut').insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:10px"><button class="p" data-act="poolgo" data-model="${method}" data-n="${opts[0].n}" style="background:#0ca678;border-color:#0ca678">중앙값 ${fmtN(opts[0].n)}위 이내에서 번호 뽑기</button></div>`);
   }
 };
@@ -1171,15 +1107,15 @@ function renderBtAll(out, n){
   $('btOut').innerHTML = `<div class="btbest"><div class="small">최근 ${n.toLocaleString()}회에서 가장 좋았던 방식</div><div class="nm">🏆 ${BT_NAMES[best.k]}</div>
     <div class="small">당첨 조합을 평균 <b>상위 ${(B.mean*100).toFixed(1)}%</b> 위치에 세웠어요 (무작위 50%).<br>${real ? '우연으로 보기 어려운 차이예요. 회차 수를 바꿔도 그대로인지 확인해 보세요.' : B.mean < 0.5 ? '다만 <b>우연으로도 나올 수 있는 차이</b>라, 다음 회차에도 좋다는 뜻은 아니에요.' : '하지만 무작위보다 나은 방식은 없었어요.'}</div></div>
   <table class="st btall"><tr class="small"><th>방식</th><th>평균 위치</th><th>상위 10%</th><th>z</th><th>p</th></tr>` +
-    out.map(({k,st}) => `<tr${k===best.k?' class="best"':''}><td>${BT_NAMES[k].replace(' (③ 포함)','·③')}<div class="small">${say(st)}</div></td><td>${(st.mean*100).toFixed(1)}%</td><td>${st.hits[2]}회</td><td>${st.z.toFixed(2)}</td><td>${st.p.toFixed(3)}</td></tr>`).join('') +
+    out.map(({k,st}) => `<tr${k===best.k?' class="best"':''}><td>${BT_NAMES[k].replace(' (② 포함)','·②')}<div class="small">${say(st)}</div></td><td>${(st.mean*100).toFixed(1)}%</td><td>${st.hits[2]}회</td><td>${st.z.toFixed(2)}</td><td>${st.p.toFixed(3)}</td></tr>`).join('') +
     `</table><div class="btguide"><div class="small" style="margin-bottom:6px"><b style="color:var(--ink)">보는 법</b> · 모든 조합을 점수순으로 줄 세우고, 실제 당첨 조합이 몇 번째였는지 봐요.</div>
     <dl><dt>평균 위치</dt><dd>줄의 어디쯤 있었나. <b>작을수록 좋아요</b> (무작위 50%)</dd>
     <dt>상위 10%</dt><dd>앞쪽 10% 안에 든 횟수. <b>많을수록 좋아요</b> (무작위 약 ${exp % 1 ? exp.toFixed(1) : exp}회)</dd>
     <dt>z</dt><dd>무작위에서 벗어난 정도. <b>음수로 클수록 좋아요</b> (보통 ±2 안쪽)</dd>
-    <dt>p</dt><dd>우연히 이만큼 벗어날 확률. <b>${cut.toFixed(3)}보다 작아야</b> 의미 있게 봐요${out.length>1?` (${out.length}개를 한꺼번에 비교해서 기준이 엄격해요)`:''}</dd></dl>${out.some(o => o.k==='pop') ? '<div class="small" style="margin-top:8px">⑥은 번호를 맞히는 방식이 아니라 <b>당첨됐을 때 덜 나눠 갖는</b> 방식이라, 이 표에서는 50% 근처가 정상이에요.</div>' : ''}</div>`;
+    <dt>p</dt><dd>우연히 이만큼 벗어날 확률. <b>${cut.toFixed(3)}보다 작아야</b> 의미 있게 봐요${out.length>1?` (${out.length}개를 한꺼번에 비교해서 기준이 엄격해요)`:''}</dd></dl>${out.some(o => o.k==='pop') ? '<div class="small" style="margin-top:8px">⑤는 번호를 맞히는 방식이 아니라 <b>당첨됐을 때 덜 나눠 갖는</b> 방식이라, 이 표에서는 50% 근처가 정상이에요.</div>' : ''}</div>`;
 }
 $('recAgain').onclick = runRec;
-function applyRecState(setNum){   // 선택한 모델의 백테스트 기준값을 ③에 채움
+function applyRecState(setNum){   // 선택한 모델의 백테스트 기준값을 ②에 채움
   const st = recState[$('recModel').value];
   $('recNLab').style.display = st ? '' : 'none';
   if (!st) return;
@@ -1398,6 +1334,8 @@ function judge(c, win){
   if (m === 6) rank = '1등'; else if (m === 5 && bonus) rank = '2등'; else if (m === 5) rank = '3등'; else if (m === 4) rank = '4등'; else if (m === 3) rank = '5등';
   return {m, bonus, rank};
 }
+// 파트 번호가 바뀌기 전에 저장한 표시도 지금 번호로 보여줌(이름 기준이라 여러 번 적용해도 같음)
+const fixTag = t => t.replace(/[①-⑥] (?=상위 N개|(확률|부족한 차이|소수 개수|푸리에) 모델)/, '② ').replace(/[①-⑥] (?=소수 \d)/, '③ ').replace(/[①-⑥] (?=푸리에 예측)/, '④ ').replace(/[①-⑥] (?=덜 나눠)/, '⑤ ').replace(/[①-⑥] (?=부족한 차이( 최고| \())/, '');
 function renderSaved(){
   const all = loadSaved(), rows = window.LOTTO_DRAWS || [];
   $('savedCnt').textContent = all.length;
@@ -1412,7 +1350,7 @@ function renderSaved(){
       if (win){ const j = judge(x.c, win); checked++; if (j.rank) wins++; res = `<span class="res${j.rank?' win':''}">${j.rank ? j.rank+' ('+j.m+'개'+(j.bonus&&j.m===5?'+보너스':'')+')' : j.m+'개 일치'}</span>`; }
       const balls = x.c.map(n => `<span class="ball ${win ? (win.n.includes(n) ? 'hit' : (win.b===n ? '' : 'miss')) : ''}" style="background:${color(n)}">${n}</span>`).join('');
       const t = new Date(x.at), pad = n => String(n).padStart(2,'0');
-      return `<div class="srow"><span class="tg"${x.tag?'':' style="color:var(--mute);font-weight:400"'}>${x.tag || '파트 기록 없음 (이전 저장)'}</span>${balls}${res}<div class="foot"><span class="small">저장 ${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}</span><span class="btns"><button class="mini" data-act="scopy" data-id="${x.id}">복사</button><button class="mini" data-act="sdel" data-id="${x.id}">삭제</button></span></div></div>`;
+      return `<div class="srow"><span class="tg"${x.tag?'':' style="color:var(--mute);font-weight:400"'}>${x.tag ? fixTag(x.tag) : '파트 기록 없음 (이전 저장)'}</span>${balls}${res}<div class="foot"><span class="small">저장 ${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}</span><span class="btns"><button class="mini" data-act="scopy" data-id="${x.id}">복사</button><button class="mini" data-act="sdel" data-id="${x.id}">삭제</button></span></div></div>`;
     }).join('');
     const nd = nextDraw();
     const status = win ? `추첨 완료 · 당첨번호 ${win.n.join(' ')} + <b>${win.b||'?'}</b>` : (no === nd.no ? '추첨 전' : '결과 대기 (데이터 업데이트 후 비교)');

@@ -3,7 +3,7 @@
 
 인기 번호가 당첨되면 5등(3개 일치) 당첨자가 예상보다 많아진다. 제300회 이후
 log(5등 당첨자 수 / 예상 수) 를 당첨번호 45개 유무로 능형회귀한 계수가 인기도다(양수 = 인기).
-출력한 배열을 index.html 의 POP 에 붙여 넣는다. 번호 뽑기 ⑥ 에서 사용.
+출력한 배열을 index.html 의 POP 에 붙여 넣는다. 번호 뽑기 ⑤ 에서 사용.
 """
 import json, math, urllib.request
 import numpy as np
