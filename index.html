@@ -196,7 +196,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v21</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v22</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -332,9 +332,10 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div class="small" style="margin-bottom:8px">회차 하나를 뺀 <b>나머지 모든 당첨번호</b>로 번호·차이값 확률 모델을 만들고, 가능한 8,145,060개 조합을 점수순으로 줄 세웠을 때 <b>빼놓은 실제 당첨 조합이 몇 번째</b>에 오는지 기록해요. 무작위라면 평균 약 4,072,530번째(상위 50%)예요.</div>
   <div class="row" style="margin-bottom:8px">
     <label class="small">검증할 방식
-      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ③ 상위 N개)</option><option value="deficit">부족한 차이 채우기 (②)</option></select>
+      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ③ 상위 N개)</option><option value="deficit">부족한 차이 채우기 (②)</option><option value="prime">소수 개수 (④)</option><option value="fft">복소수·푸리에 (⑤)</option><option value="mix">종합 (★)</option><option value="all">전체 비교</option></select>
     </label>
   </div>
+  <div class="small" id="btDesc" style="margin-bottom:8px;display:none"></div>
   <div class="row">
     <label class="small">검증 회차 수
       <select id="btn"><option value="10">최근 10회</option><option value="50">최근 50회</option><option value="100" selected>최근 100회</option><option value="200">최근 200회</option><option value="500">최근 500회</option><option value="0">전체 회차</option></select>
@@ -919,6 +920,50 @@ function deficitModelFrom(c, alpha){
   return {lnum: new Float64Array(N+2), lgap: [lg0, lgk, lgk, lgk, lgk, lgk, new Float64Array(N+2)]};
 }
 
+// ---------- 순위 백테스트용 추가 모델 (④ 소수 · ⑤ 푸리에 · ★ 종합) ----------
+const BT_NAMES = {prob:'① 확률 (③ 포함)', deficit:'② 부족한 차이', prime:'④ 소수 개수', fft:'⑤ 푸리에', mix:'★ 종합'};
+const BT_DESC = {
+  prime: '소수 개수가 흔한 순서(2→1→3→0→4→5→6개)로 줄 세우고, 개수가 같으면 ① 확률 점수가 높은 순으로 세워요.',
+  fft: '그 회차 <b>직전 256회</b>만으로 번호별 푸리에 점수를 구하고, 6개 점수의 합이 큰 순으로 세워요. 앞쪽 256회차는 검증할 수 없어요.',
+  mix: '①·②·④·⑤ 점수를 흩어진 정도(표준편차)로 나눠 <b>같은 비중으로 합친</b> 점수예요. 번호 뽑기의 ★(파트별 1세트씩)와 달리, 순위를 하나로 매기려고 합친 것이에요.',
+  all: '다섯 방식을 같은 회차로 차례로 검증해서 표로 비교해요.'
+};
+const PCNT = Array.from({length:46}, (_,n) => isPrime(n) ? 1 : 0);
+const PHYP = Array.from({length:7}, (_,k) => comb2(14,k)*comb2(31,6-k)/comb2(45,6));
+const P_ORDER = [2,1,3,0,4,5,6].reduce((a,k,i) => { a[k] = -1000*i; return a; }, []);   // 흔한 개수가 항상 먼저 오도록 크게 벌림
+const P_LOG = PHYP.map(h => Math.log(h/PHYP[2]));
+// 소수 개수 항(pt, 모두 0 이하)까지 더한 점수와 순위
+function scoreP(m, pt, c){ let s=0, p=0, k=0; c.forEach((x,i) => { s = s + m.lnum[x] + m.lgap[i][x-p]; p = x; k += PCNT[x]; }); return s + m.lgap[6][46-p] + pt[k]; }
+function rankP(m, pt, S){
+  const A=m.lnum, [G0,G1,G2,G3,G4,G5,G6]=m.lgap, Q=PCNT; let cnt = 0;
+  for (let a=1;a<=40;a++){ const s1=0+A[a]+G0[a]; if (s1<=S) continue;
+   for (let b=a+1;b<=41;b++){ const s2=s1+A[b]+G1[b-a]; if (s2<=S) continue;
+    for (let c=b+1;c<=42;c++){ const s3=s2+A[c]+G2[c-b]; if (s3<=S) continue;
+     for (let d=c+1;d<=43;d++){ const s4=s3+A[d]+G3[d-c]; if (s4<=S) continue; const q4=Q[a]+Q[b]+Q[c]+Q[d];
+      for (let e=d+1;e<=44;e++){ const s5=s4+A[e]+G4[e-d]; if (s5<=S) continue; const q5=q4+Q[e];
+       for (let f=e+1;f<=45;f++){ if (s5+A[f]+G5[f-e]+G6[46-f]+pt[q5+Q[f]] > S) cnt++; }
+  }}}}}
+  return cnt + 1;
+}
+const PT0 = new Array(7).fill(0), GAP0 = Array.from({length:7}, () => new Float64Array(47));
+function fftModel(upto){ const sc = fftScores(upto), mx = Math.max(...sc.slice(1)); return {lnum: Float64Array.from({length:47}, (_,n) => n>=1 && n<=45 ? sc[n]-mx : 0), lgap: GAP0}; }
+let btSample = null;
+function mixModel(mP, mD, mF){
+  if (!btSample){ let a = 20241; const rnd = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a/4294967296; };
+    btSample = Array.from({length:2000}, () => { const q = new Set(); while (q.size < 6) q.add(1+Math.floor(rnd()*45)); return [...q].sort((x,y)=>x-y); }); }
+  const sd = (m, pt) => { const v = btSample.map(c => scoreP(m, pt, c)), u = v.reduce((a,b)=>a+b,0)/v.length; return Math.sqrt(v.reduce((a,b)=>a+(b-u)**2,0)/v.length) || 1; };
+  const wP = 1/sd(mP,PT0), wD = 1/sd(mD,PT0), wF = 1/sd(mF,PT0), wK = 1/sd({lnum:GAP0[0],lgap:GAP0}, P_LOG);
+  const add = (x,y,z) => Float64Array.from({length:47}, (_,i) => (x[i]||0)*wP + (y[i]||0)*wD + (z[i]||0)*wF);
+  return {m: {lnum: add(mP.lnum,mD.lnum,mF.lnum), lgap: mP.lgap.map((g,i) => add(g, mD.lgap[i], GAP0[i]))}, pt: P_LOG.map(v => v*wK)};
+}
+function rankExtra(method, k, d, cnt, alpha){   // k = 회차 인덱스, cnt = 그 회차를 뺀 집계
+  let m, pt = PT0;
+  if (method === 'prime'){ m = modelFrom(cnt); pt = P_ORDER; }
+  else if (method === 'fft') m = fftModel(k);
+  else { const x = mixModel(modelFrom(cnt), deficitModelFrom(cnt, alpha), fftModel(k)); m = x.m; pt = x.pt; }
+  return rankP(m, pt, scoreP(m, pt, d));
+}
+
 async function runRankBacktest(n, onProg, method='prob', alpha=0.7){
   const D = draws.length, base = countsOf(draws), start = D - n;
   btRows = []; btStop = false;
@@ -927,8 +972,11 @@ async function runRankBacktest(n, onProg, method='prob', alpha=0.7){
     const d = draws[k];
     const f = base.freq.slice(), g = base.gaps.map(x=>x.slice());   // 해당 회차를 뺀 나머지로 학습
     let prev = 0; d.forEach((x,i)=>{ f[x]--; g[i][x-prev]--; prev = x; }); g[6][N+1-prev]--;
-    const m = method === 'deficit' ? deficitModelFrom({freq:f, gaps:g, T:D-1}, alpha) : modelFrom({freq:f, gaps:g, T:D-1});
-    btRows.push({no:k+1, rank: rankOf(m, scoreOf(m, d))});
+    const cnt = {freq:f, gaps:g, T:D-1};
+    if (method === 'prob' || method === 'deficit'){
+      const m = method === 'deficit' ? deficitModelFrom(cnt, alpha) : modelFrom(cnt);
+      btRows.push({no:k+1, rank: rankOf(m, scoreOf(m, d))});
+    } else btRows.push({no:k+1, rank: rankExtra(method, k, d, cnt, alpha)});
     if (performance.now() - tLast > 120){ tLast = performance.now(); onProg(btRows.length, n, performance.now()-t0); await tick(); }
   }
   return btRows;
@@ -1025,18 +1073,32 @@ function runRec(){
 
 $('bt').onclick = async () => {
   const b = $('bt'); b.disabled = true; $('btStop').style.display = ''; $('btOut').innerHTML = '';
-  const sel = +$('btn').value, n = Math.min(sel || draws.length, draws.length - 50), method = $('btMethod').value, alpha = +$('mixA').value;
+  const sel = +$('btn').value, method = $('btMethod').value, alpha = +$('mixA').value;
+  const n = Math.min(sel || draws.length, draws.length - (['fft','mix','all'].includes(method) ? FFT_W : 50));   // 푸리에는 직전 256회가 있어야 함
   const t0 = performance.now();
+  if (method === 'all'){
+    const keys = Object.keys(BT_NAMES), out = [];
+    for (const k of keys){
+      await runRankBacktest(n, (i,tt) => { $('btProg').textContent = `계산 중… ${BT_NAMES[k]} ${i}/${tt}회차 (${out.length+1}/${keys.length})`; }, k, alpha);
+      if (btStop) break;
+      out.push({k, st: btStats(btRows)});
+    }
+    $('btProg').textContent = btStop ? `중지됨 (${out.length}개 방식까지 완료)` : `완료 (${((performance.now()-t0)/1000).toFixed(1)}초)`;
+    $('btStop').style.display = 'none'; b.disabled = false;
+    if (out.length) renderBtAll(out, n);
+    return;
+  }
   await runRankBacktest(n, (i,tt,ms)=>{ const eta = ms/i*(tt-i)/1000; $('btProg').textContent = `계산 중… ${i}/${tt}회차 (남은 시간 약 ${Math.ceil(eta)}초)`; }, method, alpha);
   const secs = (performance.now()-t0)/1000;
   $('btProg').textContent = btStop ? `중지됨 (${btRows.length}회차까지 기록)` : `완료 (${secs.toFixed(1)}초)`;
   $('btStop').style.display = 'none'; b.disabled = false;
   if (btRows.length >= 5){
     const st = btStats(btRows); renderBt(st, secs);
-    st.alpha = alpha; recState[method] = st;
+    st.alpha = alpha; if (method in recState) recState[method] = st;
     if (method === 'deficit'){
       $('btOut').insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">부족한 차이 채우기</b> (부족분 ${Math.round(alpha*100)} : 곡선 ${Math.round((1-alpha)*100)}) 방식으로 같은 검증을 했어요. 조합 점수는 첫 번호와 5개 차이값의 혼합 확률로 계산했어요.</div>`);
     }
+    if (BT_DESC[method]){ $('btOut').insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">${BT_NAMES[method]}</b> · ${BT_DESC[method]}</div>`); return; }   // ③의 기준 모델은 ①·②만 지원
     const opts = recOptions(st);
     $('recModel').value = method; applyRecState(true);
     toast('백테스트 기준값을 번호 뽑기(③)에 반영했어요');
@@ -1044,6 +1106,15 @@ $('bt').onclick = async () => {
   }
 };
 $('btStop').onclick = () => { btStop = true; };
+$('btMethod').onchange = () => { const t = BT_DESC[$('btMethod').value]; $('btDesc').innerHTML = t || ''; $('btDesc').style.display = t ? '' : 'none'; };
+function renderBtAll(out, n){
+  const sig = out.filter(o => o.st.p < 0.05/out.length);
+  $('btOut').innerHTML = `<table class="st"><tr class="small"><th>방식</th><th>평균 위치</th><th>상위 10%</th><th>z</th><th>p</th></tr>` +
+    out.map(({k,st}) => `<tr><td>${BT_NAMES[k]}</td><td>${(st.mean*100).toFixed(1)}%</td><td>${st.hits[2]}회</td><td>${st.z.toFixed(2)}</td><td>${st.p.toFixed(3)}</td></tr>`).join('') +
+    `</table><div class="small" style="margin-top:8px">최근 ${n.toLocaleString()}회 검증. 무작위면 평균 위치 50%, 상위 10% 이내 ${(n*0.1).toFixed(0)}회예요. 평균 위치가 <b>작을수록</b>(z가 음수일수록) 당첨 조합을 앞쪽에 세운 거예요. ` +
+    (sig.length ? `${out.length}개를 동시에 비교한 기준(p&lt;${(0.05/out.length).toFixed(3)})을 넘은 방식: <b>${sig.map(o => BT_NAMES[o.k]+(o.st.z<0?' (앞쪽)':' (뒤쪽)')).join(', ')}</b>`
+                : `${out.length}개를 동시에 비교한 기준(p&lt;${(0.05/out.length).toFixed(3)})을 넘은 방식이 없어서, <b>모두 무작위와 구분되지 않아요</b>.`) + '</div>';
+}
 $('recAgain').onclick = runRec;
 function applyRecState(setNum){   // 선택한 모델의 백테스트 기준값을 ③에 채움
   const st = recState[$('recModel').value];
