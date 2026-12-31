@@ -208,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v24</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v25</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -283,6 +283,15 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
       <button class="p" id="fftGo" style="background:#868e96;border-color:#868e96">5세트 뽑기</button>
     </div>
   </div>
+  <div class="meth">
+    <div class="mt"><b>⑥ 덜 나눠 갖는 번호</b><span class="small"> 남들이 잘 안 고르는 번호로. 당첨 확률은 그대로지만, 1등이 되면 나눠 갖는 사람이 적은 편이에요.</span></div>
+    <div class="row">
+      <label class="small">인기도
+        <select id="popQ"><option value="0.25" selected>하위 25% 안에서</option><option value="0.1">하위 10% 안에서</option></select>
+      </label>
+      <button class="p" id="popGo" style="background:#c2255c;border-color:#c2255c">5세트 뽑기</button>
+    </div>
+  </div>
   <div id="out" style="margin-top:10px"></div>
   <div class="row" style="margin-top:10px"><button id="savedOpen" style="width:100%">저장한 번호 보기 (<span id="savedCnt">0</span>)</button></div>
 </div>
@@ -344,7 +353,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div class="small" style="margin-bottom:8px">회차 하나를 뺀 <b>나머지 모든 당첨번호</b>로 번호·차이값 확률 모델을 만들고, 가능한 8,145,060개 조합을 점수순으로 줄 세웠을 때 <b>빼놓은 실제 당첨 조합이 몇 번째</b>에 오는지 기록해요. 무작위라면 평균 약 4,072,530번째(상위 50%)예요.</div>
   <div class="row" style="margin-bottom:8px">
     <label class="small">검증할 방식
-      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ③ 상위 N개)</option><option value="deficit">부족한 차이 채우기 (②)</option><option value="prime">소수 개수 (④)</option><option value="fft">복소수·푸리에 (⑤)</option><option value="mix">종합 (★)</option><option value="all">전체 비교</option></select>
+      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ③ 상위 N개)</option><option value="deficit">부족한 차이 채우기 (②)</option><option value="prime">소수 개수 (④)</option><option value="fft">복소수·푸리에 (⑤)</option><option value="pop">덜 나눠 갖는 번호 (⑥)</option><option value="mix">종합 (★)</option><option value="all">전체 비교</option></select>
     </label>
   </div>
   <div class="small" id="btDesc" style="margin-bottom:8px;display:none"></div>
@@ -864,6 +873,28 @@ $('comboGo').onclick = () => {
     } finally { b.disabled = false; b.textContent = '파트별 최고 확률 5세트'; }
   }, 20);
 };
+// ⑥ 덜 나눠 갖는 번호: 번호별 인기도(양수=인기). 제300~1255회 5등 당첨자 수로 추정, scripts/popularity.py 로 다시 계산
+const POP = [0,12,9,20,19,17,8,29,10,21,17,25,26,4,-9,-14,-4,22,9,5,6,-10,-14,-7,6,7,-2,14,-14,-31,-14,0,-10,9,-4,-14,-25,-7,-8,-6,3,-20,-14,-24,-22,-23];
+const popOf = c => c.reduce((a,n) => a + POP[n], 0);
+const rand6 = () => { const a = Array.from({length:45},(_,i)=>i+1); for (let i=0;i<6;i++){ const j = i + Math.floor(Math.random()*(45-i)); [a[i],a[j]] = [a[j],a[i]]; } return a.slice(0,6).sort((x,y)=>x-y); };
+let popRef = null;   // 무작위 조합 2만 개의 인기도(정렬) → 하위 몇 %인지 계산
+function popSets(q, maxOv){
+  if (!popRef) popRef = Float64Array.from({length:20000}, () => popOf(rand6())).sort();
+  const cut = popRef[Math.floor(q*popRef.length)-1], res = []; let guard = 0;
+  while (res.length < 5 && guard++ < 200000){
+    const c = rand6(), v = popOf(c), g = c.slice(1).map((x,i) => x-c[i]);
+    if (v > cut) continue;
+    if (g.some((x,i) => x===1 && g[i+1]===1) || g.every(x => x===g[0])) continue;   // 3연속·등간격 같은 눈에 띄는 모양은 사람들이 고르기 쉬워 제외
+    if (!res.every(r => r.c.filter(x=>c.includes(x)).length <= maxOv)) continue;
+    let lo = 0, hi = popRef.length; while (lo < hi){ const m = (lo+hi)>>1; if (popRef[m] < v) lo = m+1; else hi = m; }
+    res.push({c, s: 0, pct: Math.max(1, Math.ceil(lo/popRef.length*100))});
+  }
+  return res;
+}
+$('popGo').onclick = () => {
+  const q = +$('popQ').value;
+  render(popSets(q, +$('ov').value), `남들이 덜 고르는 조합 하위 ${q*100}% 안에서 무작위로 뽑았어요. 과거 검증에서 이런 번호가 당첨된 회차는 1등 당첨자가 예상보다 약 9% 적었어요. <b>당첨 확률은 어떤 조합이나 똑같고</b>, 당첨됐을 때 덜 나눠 가질 가능성만 커져요.`, r => `⑥ 덜 나눠 갖는 번호 (인기 하위 ${r.pct}%)`);
+};
 $('rnd').onclick = () => {
   const m = buildModel(currentDraws());
   render(sampleSets(m, +$('ov').value), '번호·차이값 확률로 가중 추첨한 결과 (누를 때마다 바뀜)', '① 확률 가중 랜덤');
@@ -939,12 +970,13 @@ function deficitModelFrom(c, alpha){
 }
 
 // ---------- 순위 백테스트용 추가 모델 (④ 소수 · ⑤ 푸리에 · ★ 종합) ----------
-const BT_NAMES = {prob:'① 확률 (③ 포함)', deficit:'② 부족한 차이', prime:'④ 소수 개수', fft:'⑤ 푸리에', mix:'★ 종합'};
+const BT_NAMES = {prob:'① 확률 (③ 포함)', deficit:'② 부족한 차이', prime:'④ 소수 개수', fft:'⑤ 푸리에', pop:'⑥ 덜 나눔', mix:'★ 종합'};
 const BT_DESC = {
   prime: '소수 개수가 흔한 순서(2→1→3→0→4→5→6개)로 줄 세우고, 개수가 같으면 ① 확률 점수가 높은 순으로 세워요.',
   fft: '그 회차 <b>직전 256회</b>만으로 번호별 푸리에 점수를 구하고, 6개 점수의 합이 큰 순으로 세워요. 앞쪽 256회차는 검증할 수 없어요.',
+  pop: '남들이 덜 고르는 조합 순으로 세워요. ⑥은 당첨 번호를 맞히려는 방식이 아니라서 <b>평균 위치는 50% 근처가 정상</b>이에요. 효과는 당첨됐을 때 나눠 갖는 사람 수에 있어요(과거 검증에서 1등 당첨자가 예상보다 약 9% 적었어요).',
   mix: '①·②·④·⑤ 점수를 흩어진 정도(표준편차)로 나눠 <b>같은 비중으로 합친</b> 점수예요. 번호 뽑기의 ★(파트별 1세트씩)와 달리, 순위를 하나로 매기려고 합친 것이에요.',
-  all: '다섯 방식을 같은 회차로 차례로 검증해서 표로 비교해요.'
+  all: '여섯 방식을 같은 회차로 차례로 검증해서 표로 비교해요.'
 };
 const PCNT = Array.from({length:46}, (_,n) => isPrime(n) ? 1 : 0);
 const PHYP = Array.from({length:7}, (_,k) => comb2(14,k)*comb2(31,6-k)/comb2(45,6));
@@ -976,6 +1008,10 @@ function mixModel(mP, mD, mF){
 }
 function rankExtra(method, k, d, cnt, alpha){   // k = 회차 인덱스, cnt = 그 회차를 뺀 집계
   let m, pt = PT0;
+  if (method === 'pop'){   // 인기도는 정수라 동점이 많음 → 동점 묶음의 한가운데 순위
+    m = {lnum: Float64Array.from({length:47}, (_,n) => n>=1 && n<=45 ? -31-POP[n] : 0), lgap: GAP0};
+    const S = scoreP(m, pt, d); return Math.round((rankP(m, pt, S) + rankP(m, pt, S-0.5) - 1)/2);
+  }
   if (method === 'prime'){ m = modelFrom(cnt); pt = P_ORDER; }
   else if (method === 'fft') m = fftModel(k);
   else { const x = mixModel(modelFrom(cnt), deficitModelFrom(cnt, alpha), fftModel(k)); m = x.m; pt = x.pt; }
@@ -1140,7 +1176,7 @@ function renderBtAll(out, n){
     <dl><dt>평균 위치</dt><dd>줄의 어디쯤 있었나. <b>작을수록 좋아요</b> (무작위 50%)</dd>
     <dt>상위 10%</dt><dd>앞쪽 10% 안에 든 횟수. <b>많을수록 좋아요</b> (무작위 약 ${exp % 1 ? exp.toFixed(1) : exp}회)</dd>
     <dt>z</dt><dd>무작위에서 벗어난 정도. <b>음수로 클수록 좋아요</b> (보통 ±2 안쪽)</dd>
-    <dt>p</dt><dd>우연히 이만큼 벗어날 확률. <b>${cut.toFixed(3)}보다 작아야</b> 의미 있게 봐요${out.length>1?` (${out.length}개를 한꺼번에 비교해서 기준이 엄격해요)`:''}</dd></dl></div>`;
+    <dt>p</dt><dd>우연히 이만큼 벗어날 확률. <b>${cut.toFixed(3)}보다 작아야</b> 의미 있게 봐요${out.length>1?` (${out.length}개를 한꺼번에 비교해서 기준이 엄격해요)`:''}</dd></dl>${out.some(o => o.k==='pop') ? '<div class="small" style="margin-top:8px">⑥은 번호를 맞히는 방식이 아니라 <b>당첨됐을 때 덜 나눠 갖는</b> 방식이라, 이 표에서는 50% 근처가 정상이에요.</div>' : ''}</div>`;
 }
 $('recAgain').onclick = runRec;
 function applyRecState(setNum){   // 선택한 모델의 백테스트 기준값을 ③에 채움
