@@ -149,6 +149,78 @@ function poolSets(ds, topN, maxOv, count, rnd){
   return {poolSize: cum, sets: sets.map(c => ({c, rank: rankOf(m, scoreOf(m, c))}))};
 }
 
+// ---------- 소수 개수 맞춰 뽑기 (앱 ③) ----------
+const PRIMES = [2,3,5,7,11,13,17,19,23,29,31,37,41,43];
+const primeCount = c => c.filter(x => PRIMES.includes(x)).length;
+// arr 에서 가중치 wt 로 k개를 비복원 추출
+function takeWeighted(arr, k, wt, rnd){
+  const a = arr.slice(), out = [];
+  for (let i=0;i<k;i++){
+    let t = 0; for (const x of a) t += wt(x);
+    let r = rnd()*t, j = 0; while (j < a.length-1 && r > wt(a[j])){ r -= wt(a[j]); j++; }
+    out.push(a.splice(j,1)[0]);
+  }
+  return out;
+}
+function primeSets(ds, maxOv, count, want, weighted, rnd){
+  const freq = countsOf(ds).freq, wt = n => weighted ? freq[n]+1 : 1;
+  const NP = Array.from({length:N}, (_,i) => i+1).filter(n => !PRIMES.includes(n));
+  const hyp = Array.from({length:7}, (_,k) => comb(14,k)*comb(31,6-k)/comb(45,6));
+  const drawK = () => { let r = rnd(), k = 0; while (k < 6 && r > hyp[k]){ r -= hyp[k]; k++; } return k; };
+  const res = []; let guard = 0;
+  while (res.length < count && guard++ < 5000){
+    const k = want === 'auto' ? drawK() : +want;
+    const c = takeWeighted(PRIMES, k, wt, rnd).concat(takeWeighted(NP, 6-k, wt, rnd)).sort((a,b) => a-b);
+    if (res.every(r => overlap(r.c, c) <= maxOv)) res.push({c});
+  }
+  return res;
+}
+
+// ---------- 푸리에 (앱 ④, 실험용: 직전 256회 · 센 주기 3개) ----------
+const FFT_W = 256, FFT_K = 3, FFT_COS = Array.from({length:FFT_W}, (_,i) => Math.cos(2*Math.PI*i/FFT_W));
+function fftScores(ds){
+  const W = FFT_W, sc = new Array(N+1).fill(0), occ = Array.from({length:N+1}, () => []);
+  ds.slice(-W).forEach((d,t) => d.forEach(n => occ[n].push(t)));
+  for (let n=1;n<=N;n++){
+    const F = [];
+    for (let k=1;k<=W/2;k++){ let re = 0, im = 0; for (const t of occ[n]){ const a = (k*t)%W; re += FFT_COS[a]; im -= FFT_COS[(a+W*3/4)%W]; } F.push([re*re+im*im, re]); }
+    sc[n] = occ[n].length/W + F.sort((a,b) => b[0]-a[0]).slice(0,FFT_K).reduce((a,x) => a + x[1]*2/W, 0);
+  }
+  return sc;
+}
+// 첫 세트는 점수 상위 6개(고정 규칙), 나머지는 상위 15개 안에서 점수 가중 추첨
+function fourierSets(ds, maxOv, count, rnd){
+  const sc = fftScores(ds), mn = Math.min(...sc.slice(1)), order = Array.from({length:N}, (_,i) => i+1).sort((a,b) => sc[b]-sc[a]);
+  const res = [{c: order.slice(0,6).sort((a,b) => a-b), rule: 'fixed'}]; let guard = 0;
+  while (res.length < count && guard++ < 5000){
+    const c = takeWeighted(order.slice(0,15), 6, n => sc[n]-mn+1e-6, rnd).sort((a,b) => a-b);
+    if (res.every(r => overlap(r.c, c) <= maxOv)) res.push({c, rule: 'weighted'});
+  }
+  return res;
+}
+
+// ---------- 덜 나눠 갖는 번호 (앱 ⑤) ----------
+// 번호별 인기도(양수=인기). index.html 의 POP 과 같은 값, scripts/popularity.py 로 계산
+const POP = [0,12,9,20,19,17,8,29,10,21,17,25,26,4,-9,-14,-4,22,9,5,6,-10,-14,-7,6,7,-2,14,-14,-31,-14,0,-10,9,-4,-14,-25,-7,-8,-6,3,-20,-14,-24,-22,-23];
+const popOf = c => c.reduce((a,n) => a + POP[n], 0);
+const plainShape = c => { const g = c.slice(1).map((x,i) => x-c[i]); return g.some((x,i) => x===1 && g[i+1]===1) || g.every(x => x===g[0]); };   // 3연속·등간격은 사람들이 고르기 쉬워 제외
+let popDist = null;   // 전체 조합의 인기도 누적분포 {min, cdf[]} (번호를 하나씩 더해 가는 정확한 계산)
+function popCdf(){
+  if (popDist) return popDist;
+  const OFFS = 200, cnt = Array.from({length:7}, () => new Float64Array(2*OFFS+1)); cnt[0][OFFS] = 1;
+  for (let n=1;n<=N;n++) for (let k=6;k>=1;k--) for (let v=0;v<=2*OFFS;v++){ const f = v-POP[n]; if (f>=0 && f<=2*OFFS) cnt[k][v] += cnt[k-1][f]; }
+  let a = 0; return popDist = {min: -OFFS, cdf: Array.from(cnt[6], x => (a += x)/TOTAL)};
+}
+function unpopularSets(percent, maxOv, count, rnd){
+  const {min, cdf} = popCdf(), all = Array.from({length:N}, (_,i) => i+1), res = []; let guard = 0;
+  while (res.length < count && guard++ < 50000){
+    const c = takeWeighted(all, 6, () => 1, rnd).sort((a,b) => a-b), p = cdf[popOf(c)-min];
+    if (p*100 > percent || plainShape(c) || !res.every(r => overlap(r.c, c) <= maxOv)) continue;
+    res.push({c, p: Math.max(0.01, Math.round(p*10000)/100)});
+  }
+  return res;
+}
+
 // ---------- 다음 회차 ----------
 function nextLotto(){
   const rows = lottoDraws().v, last = rows[rows.length-1];
@@ -240,7 +312,7 @@ route('GET', /^\/$/, () => ({
     'GET  /api/lotto/draws?from=&to=&limit=',
     'GET  /api/lotto/draws/{round}',
     'GET  /api/lotto/next',
-    'GET  /api/lotto/recommend?method=prob|random|pool&count=5&overlap=3&range=0&n=1000000&seed=',
+    'GET  /api/lotto/recommend?method=prob|random|pool|prime|fourier|unpopular&count=5&overlap=3&range=0&n=1000000&primes=auto&weight=even&percent=25&seed=',
     'GET  /api/lotto/stats?range=0',
     'POST /api/lotto/check   {"numbers":[1,2,3,4,5,6],"round":1254}',
     'GET  /api/pension/latest',
@@ -272,12 +344,24 @@ route('GET', /^\/api\/lotto\/stats$/, (q) => {
 });
 
 route('GET', /^\/api\/lotto\/recommend$/, (q) => {
-  const method = enumParam(q, 'method', 'prob', ['prob', 'random', 'pool']);
+  const method = enumParam(q, 'method', 'prob', ['prob', 'random', 'pool', 'prime', 'fourier', 'unpopular']);
   const count = intParam(q, 'count', 5, 1, 10), maxOv = intParam(q, 'overlap', 3, 0, 5);
   const ds = lottoRange(q), rnd = makeRng(q.get('seed')), nd = nextLotto();
   const base = {round: nd.round, method, disclaimer: DISCLAIMER, params: {count, overlap: maxOv, rounds: ds.length}};
   if (method === 'prob') return {...base, sets: pickDiverse(topCombos(modelFrom(countsOf(ds))), maxOv, count).map(setOut)};
   if (method === 'random') return {...base, sets: sampleSets(modelFrom(countsOf(ds)), maxOv, count, rnd).map(setOut)};
+  if (method === 'prime'){
+    const primes = enumParam(q, 'primes', 'auto', ['auto','0','1','2','3','4','5','6']), weight = enumParam(q, 'weight', 'even', ['even','freq']);
+    return {...base, params: {...base.params, primes, weight}, sets: primeSets(ds, maxOv, count, primes, weight === 'freq', rnd).map(r => ({...setOut(r), primeCount: primeCount(r.c)}))};
+  }
+  if (method === 'fourier'){   // 항상 직전 256회로 계산
+    const all = lottoDraws().v.map(d => d.n);
+    return {...base, note: '실험용이에요. 효과가 검증되지 않았습니다.', params: {count, overlap: maxOv, rounds: FFT_W}, sets: fourierSets(all, maxOv, count, rnd).map(r => ({...setOut(r), rule: r.rule}))};
+  }
+  if (method === 'unpopular'){   // 인기도는 고정값이라 range 와 무관
+    const percent = intParam(q, 'percent', 25, 5, 50);
+    return {...base, note: '당첨 확률은 그대로이고, 당첨됐을 때 나눠 갖는 사람이 적은 편인 번호예요.', params: {count, overlap: maxOv, percent}, sets: unpopularSets(percent, maxOv, count, rnd).map(r => ({...setOut(r), popularityPercent: r.p}))};
+  }
   const topN = intParam(q, 'n', 1000000, 5, TOTAL), model = enumParam(q, 'model', 'prob', ['prob']);
   const all = lottoDraws().v.map(d => d.n);
   const r = poolSets(all, topN, maxOv, count, rnd);   // 풀 방식은 항상 전체 회차로 학습
