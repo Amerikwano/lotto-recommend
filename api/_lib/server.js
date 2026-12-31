@@ -116,6 +116,8 @@ function sampleSets(m, maxOv, count, rnd){
   return res;
 }
 
+const comb = (n, k) => { if (k<0||k>n) return 0; let r = 1; for (let i=1;i<=k;i++) r = r*(n-k+i)/i; return r; };
+
 // ---------- 상위 N개 조합에서 뽑기 ----------
 const NB = 120000, OFF = 120, SC = 1000;
 const bin = s => { const b = Math.floor((s+OFF)*SC); return b < 0 ? 0 : b >= NB ? NB-1 : b; };
