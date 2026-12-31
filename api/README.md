@@ -52,14 +52,15 @@ GitHub Pages 는 서버 코드를 못 돌려서, 아래 중 하나로 API 를 �
 
 | 파라미터 | 기본 | 설명 |
 |---|---|---|
-| `method` | `prob` | `prob` 확률 최고 순 · `random` 가중 랜덤 · `pool` 상위 N개 조합에서 균등 추출 · `prime` 소수 개수 맞추기 · `fourier` 푸리에(실험용) · `unpopular` 덜 나눠 갖는 번호 |
-| `count` | 5 | 세트 수 1~10 |
+| `method` | `prob` | `prob` 확률 최고 순 · `random` 가중 랜덤 · `pool` 상위 N개 조합에서 균등 추출 · `prime` 소수 개수 맞추기 · `fourier` 푸리에(실험용) · `unpopular` 덜 나눠 갖는 번호 · `combo` 종합 5세트(파트별 1세트씩) |
+| `count` | 5 | 세트 수 1~10. `combo` 는 항상 파트별 1세트라 무시 |
 | `overlap` | 3 | 세트끼리 겹칠 수 있는 최대 번호 수 0~5 |
 | `range` | 0 | 최근 N회만 분석(0=전체). `pool` 은 항상 전체 회차, `fourier` 는 직전 256회, `unpopular` 는 고정값 |
 | `n` | 1000000 | `pool` 의 상위 N개(5~8,145,060) |
 | `primes` | `auto` | `prime` 의 소수 개수 `0`~`6`. `auto` 는 실제 확률대로 섞기 |
 | `weight` | `even` | `prime` 의 번호 고르는 방식 `even` 균등 / `freq` 출현 빈도 가중 |
 | `percent` | 25 | `unpopular` 의 인기 하위 몇 % 안에서 뽑을지(5~50) |
+| `model` | `prob` | `combo` 의 두 번째 세트(상위 N개 파트) 기준 모델 `prob` / `prime` / `fourier` |
 | `seed` | - | 난수 시드 |
 
 ```bash
@@ -67,10 +68,11 @@ curl 'localhost:8787/api/lotto/recommend?method=random&count=3&seed=1&pretty'
 curl 'localhost:8787/api/lotto/recommend?method=pool&n=100000'
 curl 'localhost:8787/api/lotto/recommend?method=prime&primes=2'
 curl 'localhost:8787/api/lotto/recommend?method=unpopular&percent=10'
+curl 'localhost:8787/api/lotto/recommend?method=combo'
 curl -X POST localhost:8787/api/lotto/check -H 'Content-Type: application/json' -d '{"numbers":[24,33,36,39,41,43],"round":1254}'
 ```
 
-각 세트는 `numbers`, `gaps`(차이값), `score`, 그리고 `pool` 이면 `modelRank`(전체 8,145,060개 중 모델 순위)를 담아요. `prime` 은 `primeCount`, `fourier` 는 `rule`(`fixed` 점수 상위 6개 / `weighted` 가중 추첨), `unpopular` 는 `popularityPercent`(인기 하위 몇 %)가 붙어요.
+각 세트는 `numbers`, `gaps`(차이값), `score`, 그리고 `pool` 이면 `modelRank`(전체 8,145,060개 중 모델 순위)를 담아요. `prime` 은 `primeCount`, `fourier` 는 `rule`(`fixed` 점수 상위 6개 / `weighted` 가중 추첨), `unpopular` 는 `popularityPercent`(인기 하위 몇 %)가 붙어요. `combo` 는 어느 파트인지 `part`·`label` 이 붙고, 겹침 제한이 작으면 5세트보다 적을 수 있어요.
 
 ## 연금복권720+
 

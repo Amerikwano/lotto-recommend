@@ -221,6 +221,31 @@ function unpopularSets(percent, maxOv, count, rnd){
   return res;
 }
 
+// ---------- 종합 5세트 (앱 ★): 파트마다 점수가 가장 좋은 조합 1개씩 ----------
+// cands 는 점수순 상위 목록이라, 그 안에서 더 높은 점수를 센 값이 곧 전체 순위 (동점은 묶음의 가운데)
+const rankIn = (cands, s) => { let hi = 0, eq = 0; for (const x of cands){ if (x.s > s+1e-9) hi++; else if (x.s >= s-1e-9) eq++; else break; } return hi + Math.round((eq+1)/2); };
+const flatModel = f => ({lnum: Float64Array.from({length:N+2}, (_,n) => n>=1 && n<=N ? f(n) : 0), lgap: Array.from({length:7}, () => new Float64Array(N+2))});
+let popTop = null;   // 인기도는 고정값이라 한 번만 계산
+function comboSets(ds, all, maxOv, model){
+  const cand = topCombos(modelFrom(countsOf(ds)), 20000), cand2 = cand.filter(x => primeCount(x.c) === 2);
+  const sc = fftScores(all), mx = Math.max(...sc.slice(1));
+  const fixed = Array.from({length:N}, (_,i) => i+1).sort((a,b) => sc[b]-sc[a]).slice(0,6).sort((a,b) => a-b);
+  popTop = popTop || topCombos(flatModel(n => -31-POP[n]), 20000);
+  const sets = [];
+  const add = (part, label, cands, f) => {
+    const x = cands.find(y => sets.every(r => overlap(r.c, y.c) <= maxOv) && (!f || f(y.c)));
+    if (x) sets.push({c: x.c, rank: rankIn(cands, x.s), part, label});
+  };
+  add('prob', '확률 최고', cand);
+  if (model === 'prime') add('pool', '소수 개수 모델 최고', cand2);
+  else if (model === 'fourier') add('pool', '푸리에 모델 다음 순위', topCombos(flatModel(n => sc[n]-mx), 4000), c => overlap(c, fixed) <= maxOv);   // 아래 푸리에 세트와도 겹침 제한
+  else add('pool', '확률 모델 다음 순위', cand);
+  { const x = cand2.find(y => sets.every(r => overlap(r.c, y.c) <= maxOv)); if (x) sets.push({c: x.c, rank: rankIn(cand, x.s), part: 'prime', label: '소수 2개 중 확률 최고'}); }
+  sets.push({c: fixed, part: 'fourier', label: '푸리에 예측'});   // 고정 규칙이라 겹침 제한 제외
+  add('unpopular', '덜 나눠 갖는 번호 최고', popTop, c => !plainShape(c));
+  return sets;
+}
+
 // ---------- 다음 회차 ----------
 function nextLotto(){
   const rows = lottoDraws().v, last = rows[rows.length-1];
@@ -312,7 +337,7 @@ route('GET', /^\/$/, () => ({
     'GET  /api/lotto/draws?from=&to=&limit=',
     'GET  /api/lotto/draws/{round}',
     'GET  /api/lotto/next',
-    'GET  /api/lotto/recommend?method=prob|random|pool|prime|fourier|unpopular&count=5&overlap=3&range=0&n=1000000&primes=auto&weight=even&percent=25&seed=',
+    'GET  /api/lotto/recommend?method=prob|random|pool|prime|fourier|unpopular|combo&count=5&overlap=3&range=0&n=1000000&primes=auto&weight=even&percent=25&model=prob&seed=',
     'GET  /api/lotto/stats?range=0',
     'POST /api/lotto/check   {"numbers":[1,2,3,4,5,6],"round":1254}',
     'GET  /api/pension/latest',
@@ -344,7 +369,7 @@ route('GET', /^\/api\/lotto\/stats$/, (q) => {
 });
 
 route('GET', /^\/api\/lotto\/recommend$/, (q) => {
-  const method = enumParam(q, 'method', 'prob', ['prob', 'random', 'pool', 'prime', 'fourier', 'unpopular']);
+  const method = enumParam(q, 'method', 'prob', ['prob', 'random', 'pool', 'prime', 'fourier', 'unpopular', 'combo']);
   const count = intParam(q, 'count', 5, 1, 10), maxOv = intParam(q, 'overlap', 3, 0, 5);
   const ds = lottoRange(q), rnd = makeRng(q.get('seed')), nd = nextLotto();
   const base = {round: nd.round, method, disclaimer: DISCLAIMER, params: {count, overlap: maxOv, rounds: ds.length}};
@@ -361,6 +386,10 @@ route('GET', /^\/api\/lotto\/recommend$/, (q) => {
   if (method === 'unpopular'){   // 인기도는 고정값이라 range 와 무관
     const percent = intParam(q, 'percent', 25, 5, 50);
     return {...base, note: '당첨 확률은 그대로이고, 당첨됐을 때 나눠 갖는 사람이 적은 편인 번호예요.', params: {count, overlap: maxOv, percent}, sets: unpopularSets(percent, maxOv, count, rnd).map(r => ({...setOut(r), popularityPercent: r.p}))};
+  }
+  if (method === 'combo'){   // 파트별 1세트씩 고정이라 count·seed 는 쓰지 않음
+    const model = enumParam(q, 'model', 'prob', ['prob', 'prime', 'fourier']);
+    return {...base, params: {count: 5, overlap: maxOv, rounds: ds.length, model}, sets: comboSets(ds, lottoDraws().v.map(d => d.n), maxOv, model).map(r => ({part: r.part, label: r.label, ...setOut(r)}))};
   }
   const topN = intParam(q, 'n', 1000000, 5, TOTAL), model = enumParam(q, 'model', 'prob', ['prob']);
   const all = lottoDraws().v.map(d => d.n);
