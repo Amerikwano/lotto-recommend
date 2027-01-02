@@ -208,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v33</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v34</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -1551,7 +1551,7 @@ function settleScore(){
   if (ch) try { localStorage.setItem(SCORE_KEY, JSON.stringify(sc)); } catch(e){}
   return sc;
 }
-let scoreSel = 'all', scoreOpen = true;
+let scoreSel = 'all', scoreOpen = false;
 function renderScore(){
   const sc = settleScore(), nos = Object.keys(sc).map(Number).sort((a,b) => b-a), box = $('scoreBox');
   if (!nos.length){ box.innerHTML = ''; return; }
