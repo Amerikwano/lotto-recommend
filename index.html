@@ -208,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v28</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v29</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -403,6 +403,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div class="pop-card">
     <div class="pop-head"><h2>저장한 번호</h2><button id="savedClose">닫기 ✕</button></div>
     <div class="small" id="savedSum" style="margin-bottom:6px"></div>
+    <div id="scoreBox"></div>
     <div id="savedBody"></div>
   </div>
 </div>
@@ -1405,7 +1406,49 @@ function judge(c, win){
 }
 // 파트 번호가 바뀌기 전에 저장한 표시도 지금 번호로 보여줌(이름 기준이라 여러 번 적용해도 같음)
 const fixTag = t => t.replace(/[①-⑥] (?=상위 N개|(확률|부족한 차이|소수 개수|푸리에) 모델)/, '② ').replace(/[①-⑥] (?=소수 \d)/, '③ ').replace(/[①-⑥] (?=푸리에 예측)/, '④ ').replace(/[①-⑥] (?=덜 나눠)/, '⑤ ').replace(/[①-⑥] (?=부족한 차이( 최고| \())/, '');
+// ---------- 파트별 성적표 ----------
+// 추첨이 끝난 회차는 한 번만 집계해 따로 보관 → 나중에 저장 번호를 지우거나 300세트가 넘어가도 성적은 남음
+// {회차: {파트: {k:[일치 0~6개별 세트 수], v: 무작위일 때 총 일치 수의 분산}}}
+const SCORE_KEY = 'lotto.score.v1', HIT_EXP = 0.8, R5_EXP = 194130/8145060;   // 세트당 기대 일치 6×6/45, 3개 이상 일치 확률
+const SCORE_PARTS = {'①':'① 확률','②':'② 상위 N개','③':'③ 소수 개수','④':'④ 푸리에','⑤':'⑤ 덜 나눔','★':'★ 종합','-':'부족한 차이','?':'파트 기록 없음'};
+const loadScore = () => { try { return JSON.parse(localStorage.getItem(SCORE_KEY)) || {}; } catch(e){ return {}; } };
+const partOf = tag => { if (!tag) return '?'; const t = fixTag(tag); return '①②③④⑤★'.includes(t[0]) ? t[0] : t.startsWith('부족한 차이') ? '-' : '?'; };
+function settleScore(){
+  const sc = loadScore(), rows = window.LOTTO_DRAWS || [], g = {}; let ch = false;
+  loadSaved().forEach(x => { const w = rows[x.no-1]; if (w && w.no === x.no && !sc[x.no]){ const q = g[x.no] = g[x.no] || {}, k = partOf(x.tag); (q[k] = q[k] || []).push(x.c); } });
+  for (const no in g){
+    sc[no] = {}; ch = true;
+    for (const k in g[no]){
+      const cs = g[no][k], h = new Array(7).fill(0), use = new Array(46).fill(0), mean = cs.length*6/45;
+      cs.forEach(c => { h[judge(c, rows[no-1]).m]++; c.forEach(n => use[n]++); });
+      const v = 6*(39/44)*use.slice(1).reduce((a,u) => a + (u-mean)**2, 0)/45;   // 같은 번호가 여러 세트에 겹치는 것까지 반영한 정확한 분산
+      sc[no][k] = {k: h, v: Math.round(v*1e4)/1e4};
+    }
+  }
+  if (ch) try { localStorage.setItem(SCORE_KEY, JSON.stringify(sc)); } catch(e){}
+  return sc;
+}
+let scoreSel = 'all', scoreOpen = true;
+function renderScore(){
+  const sc = settleScore(), nos = Object.keys(sc).map(Number).sort((a,b) => b-a), box = $('scoreBox');
+  if (!nos.length){ box.innerHTML = ''; return; }
+  if (scoreSel !== 'all' && !sc[scoreSel]) scoreSel = 'all';
+  const use = scoreSel === 'all' ? nos : [+scoreSel], sum = {};
+  use.forEach(no => { for (const k in sc[no]){ const t = sum[k] = sum[k] || {h: new Array(7).fill(0), v: 0}; sc[no][k].k.forEach((c,i) => { t.h[i] += c; }); t.v += sc[no][k].v; } });
+  const say = z => z >= 2 ? '평균보다 많음' : z <= -2 ? '평균보다 적음' : '평균 수준';
+  const tr = Object.keys(SCORE_PARTS).filter(k => sum[k]).map(k => {
+    const {h, v} = sum[k], n = h.reduce((a,b) => a+b, 0), hit = h.reduce((a,c,i) => a+c*i, 0), win = h[3]+h[4]+h[5]+h[6];
+    return `<tr data-part="${k}"><td>${SCORE_PARTS[k]}<div class="small">${say(v > 0 ? (hit-n*HIT_EXP)/Math.sqrt(v) : 0)}</div></td><td>${n}</td><td>${(hit/n).toFixed(2)}개</td><td>${win}회<div class="small">기대 ${(n*R5_EXP).toFixed(1)}</div></td></tr>`;
+  }).join('');
+  box.innerHTML = `<details id="scoreDet"${scoreOpen?' open':''} style="margin:4px 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><summary style="font-weight:700;cursor:pointer">파트별 성적표</summary>
+    <div style="margin:8px 0"><select id="scoreNo"><option value="all">누적 (${nos.length}개 회차)</option>${nos.map(no => `<option value="${no}"${String(no)===String(scoreSel)?' selected':''}>제${no}회</option>`).join('')}</select></div>
+    <table class="st btall"><tr><th>파트</th><th>세트</th><th>평균 일치</th><th>5등 이상</th></tr>${tr}</table>
+    <div class="small" style="margin-top:8px"><b style="color:var(--ink)">보는 법</b> · 아무 번호나 골라도 세트당 평균 <b>0.80개</b>가 맞아요. 이보다 높으면 무작위보다 많이 맞힌 거예요. 파트가 여러 개라 한두 개는 우연히 높게 나와요. 적어도 50개 회차쯤은 쌓여야 비교할 만해요.<br>추첨이 끝난 번호는 목록에서 지워도 성적에 남아요.</div></details>`;
+  $('scoreNo').onchange = e => { scoreSel = e.target.value; renderScore(); };
+  $('scoreDet').ontoggle = e => { scoreOpen = e.target.open; };
+}
 function renderSaved(){
+  renderScore();
   const all = loadSaved(), rows = window.LOTTO_DRAWS || [];
   $('savedCnt').textContent = all.length;
   if (!all.length){ $('savedSum').textContent = ''; $('savedBody').innerHTML = '<div class="small">추천 결과의 \'☆ 저장\'을 누르면 여기에 모이고, 추첨 후 당첨 번호와 자동으로 비교해요. (이 기기의 브라우저에만 저장돼요)</div>'; return; }
