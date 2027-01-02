@@ -208,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v31</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v32</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -236,7 +236,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   </div>
   <div class="meth" style="border-color:var(--acc)">
     <div class="mt"><b>＋ 파트 섞어 뽑기</b><span class="small"> 고른 파트의 조건을 <b>한 세트가 모두 만족하는</b> 번호로. 두 개 이상 골라주세요.</span></div>
-    <div class="seg" id="mxSeg" style="margin:4px 0 8px"><button data-k="①" class="on">① 확률</button><button data-k="③">③ 소수</button><button data-k="④">④ 푸리에</button><button data-k="⑤" class="on">⑤ 덜 나눔</button></div>
+    <div class="seg mxseg" id="mxSeg" style="margin:4px 0 8px"><button data-k="①" class="on">① 확률</button><button data-k="③">③ 소수</button><button data-k="④">④ 푸리에</button><button data-k="⑤" class="on">⑤ 덜 나눔</button></div>
     <div class="row">
       <label class="small">② 범위
         <select id="mxQ"><option value="10">각각 상위 10% 안</option><option value="20" selected>각각 상위 20% 안</option><option value="30">각각 상위 30% 안</option></select>
@@ -354,10 +354,11 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div class="small" style="margin-bottom:8px">회차 하나를 뺀 <b>나머지 모든 당첨번호</b>로 번호·차이값 확률 모델을 만들고, 가능한 8,145,060개 조합을 점수순으로 줄 세웠을 때 <b>빼놓은 실제 당첨 조합이 몇 번째</b>에 오는지 기록해요. 무작위라면 평균 약 4,072,530번째(상위 50%)예요.</div>
   <div class="row" style="margin-bottom:8px">
     <label class="small">검증할 방식
-      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ② 상위 N개)</option><option value="prime">소수 개수 (③)</option><option value="fft">복소수·푸리에 (④)</option><option value="pop">덜 나눠 갖는 번호 (⑤)</option><option value="mix">종합 (★)</option><option value="all">전체 비교</option></select>
+      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ② 상위 N개)</option><option value="prime">소수 개수 (③)</option><option value="fft">복소수·푸리에 (④)</option><option value="pop">덜 나눠 갖는 번호 (⑤)</option><option value="mix">종합 (★)</option><option value="sel">파트 섞어 뽑기 (＋)</option><option value="all">전체 비교</option></select>
     </label>
   </div>
   <div class="small" id="btDesc" style="margin-bottom:8px;display:none"></div>
+  <div id="btSelBox" style="display:none;margin-bottom:10px"><div class="small" style="margin-bottom:4px">섞을 파트 (두 개 이상, 번호 뽑기에서 고른 것과 같아요)</div><div class="seg mxseg"><button data-k="①" class="on">① 확률</button><button data-k="③">③ 소수</button><button data-k="④">④ 푸리에</button><button data-k="⑤" class="on">⑤ 덜 나눔</button></div></div>
   <div class="row">
     <label class="small">검증 회차 수
       <select id="btn"><option value="10">최근 10회</option><option value="50">최근 50회</option><option value="100" selected>최근 100회</option><option value="200">최근 200회</option><option value="500">최근 500회</option><option value="0">전체 회차</option></select>
@@ -887,9 +888,10 @@ function mixSets(keys, q, maxOv){
   }
   return res;
 }
-document.querySelectorAll('#mxSeg button').forEach(b => b.onclick = () => b.classList.toggle('on'));
+const mxKeys = () => [...document.querySelectorAll('#mxSeg button.on')].map(b => b.dataset.k);
+document.querySelectorAll('.mxseg button').forEach(b => b.onclick = () => { const on = !b.classList.contains('on'); document.querySelectorAll(`.mxseg [data-k="${b.dataset.k}"]`).forEach(x => x.classList.toggle('on', on)); });   // 번호 뽑기·백테스트 선택을 같이 움직임
 $('mxGo').onclick = () => {
-  const keys = [...document.querySelectorAll('#mxSeg button.on')].map(b => b.dataset.k), q = +$('mxQ').value;
+  const keys = mxKeys(), q = +$('mxQ').value;
   if (keys.length < 2) return toast('파트를 두 개 이상 골라주세요');
   if (keys.includes('④') && draws.length < FFT_W) return toast('데이터가 부족해요');
   const sets = mixSets(keys, q, +$('ov').value);
@@ -1016,13 +1018,14 @@ let btRows = [], btStop = false;
 const tick = () => new Promise(r => setTimeout(r));
 
 // ---------- 순위 백테스트용 추가 모델 (③ 소수 · ④ 푸리에 · ★ 종합) ----------
-const BT_NAMES = {prob:'① 확률 (② 포함)', prime:'③ 소수 개수', fft:'④ 푸리에', pop:'⑤ 덜 나눔', mix:'★ 종합'};
+const BT_NAMES = {prob:'① 확률 (② 포함)', prime:'③ 소수 개수', fft:'④ 푸리에', pop:'⑤ 덜 나눔', mix:'★ 종합', sel:'＋ 파트 섞기'};
 const BT_DESC = {
   prime: '소수 개수가 흔한 순서(2→1→3→0→4→5→6개)로 줄 세우고, 개수가 같으면 ① 확률 점수가 높은 순으로 세워요.',
   fft: '그 회차 <b>직전 256회</b>만으로 번호별 푸리에 점수를 구하고, 6개 점수의 합이 큰 순으로 세워요. 앞쪽 256회차는 검증할 수 없어요.',
   pop: '남들이 덜 고르는 조합 순으로 세워요. ⑤는 당첨 번호를 맞히려는 방식이 아니라서 <b>평균 위치는 50% 근처가 정상</b>이에요. 효과는 당첨됐을 때 나눠 갖는 사람 수에 있어요(과거 검증에서 1등 당첨자가 예상보다 약 9% 적었어요).',
   mix: '①·③·④·⑤ 점수를 흩어진 정도(표준편차)로 나눠 <b>같은 비중으로 합친</b> 점수예요. 번호 뽑기의 ★(파트별 1세트씩)와 달리, 순위를 하나로 매기려고 합친 것이에요.',
-  all: '다섯 방식을 같은 회차로 차례로 검증해서 표로 비교해요.'
+  sel: '고른 파트 중 <b>순위가 가장 나쁜 파트</b>를 기준으로 줄 세워요. 그래서 앞쪽일수록 고른 파트 모두에서 점수가 좋은 조합이에요(번호 뽑기의 ＋와 같은 규칙). 무작위 조합 2만 개와 비교한 근삿값이에요.',
+  all: '여섯 방식을 같은 회차로 차례로 검증해서 표로 비교해요.'
 };
 const PCNT = Array.from({length:46}, (_,n) => isPrime(n) ? 1 : 0);
 const PHYP = Array.from({length:7}, (_,k) => comb2(14,k)*comb2(31,6-k)/comb2(45,6));
@@ -1054,6 +1057,29 @@ function mixModel(mP, mO, mF){
 }
 const popModel = () => ({lnum: Float64Array.from({length:47}, (_,n) => n>=1 && n<=45 ? -31-POP[n] : 0), lgap: GAP0});
 function popRank(c){ const m = popModel(), S = scoreP(m, PT0, c); return Math.round((rankP(m, PT0, S) + rankP(m, PT0, S-0.5) - 1)/2); }
+// ＋ 파트 섞기: 파트별 '상위 %' 중 가장 나쁜 값이 작은 순. 전체 조합 대신 고정된 무작위 조합 2만 개(회차마다 같음)와 비교
+let selRef = null;
+function rankSel(keys, k, d, cnt){
+  if (!selRef){ let a = 77; const rnd = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a/4294967296; };
+    const cs = Array.from({length:20000}, () => { const q = new Set(); while (q.size < 6) q.add(1+Math.floor(rnd()*45)); return [...q].sort((x,y) => x-y); });
+    selRef = {cs, fixed: {}}; }
+  const M = selRef.cs.length, worst = new Float64Array(M); let w = 0;
+  for (const p of keys){
+    let o = selRef.fixed[p];
+    if (!o){
+      const m = p === '①' ? modelFrom(cnt) : p === '④' ? fftModel(k) : p === '⑤' ? popModel() : {lnum: GAP0[0], lgap: GAP0}, pt = p === '③' ? P_LOG : PT0;
+      const raw = Float64Array.from(selRef.cs, c => Math.round(scoreP(m, pt, c)*1e9)), v = raw.slice().sort();
+      const top = x => { let lo = 0, hi = M; while (lo < hi){ const i = (lo+hi)>>1; if (v[i] <= x) lo = i+1; else hi = i; } return (M-lo)/M; };
+      o = {m, pt, top, pct: raw.map(top)};
+      if (p === '③' || p === '⑤') selRef.fixed[p] = o;   // 회차와 무관한 점수는 한 번만
+    }
+    for (let i=0;i<M;i++) if (o.pct[i] > worst[i]) worst[i] = o.pct[i];
+    w = Math.max(w, o.top(Math.round(scoreP(o.m, o.pt, d)*1e9)));
+  }
+  let lt = 0, eq = 0; const e = [0,0,0];
+  for (const x of worst){ if (x < w) lt++; else if (x === w) eq++; if (x <= .1) e[0]++; if (x <= .2) e[1]++; if (x <= .3) e[2]++; }
+  return {rank: Math.max(1, Math.round((lt+eq/2)/M*TOTAL)), in: [.1,.2,.3].map(q => w <= q ? 1 : 0), e: e.map(x => x/M)};
+}
 function rankExtra(method, k, d, cnt){   // k = 회차 인덱스, cnt = 그 회차를 뺀 집계
   let m, pt = PT0;
   if (method === 'pop'){   // 인기도는 정수라 동점이 많음 → 동점 묶음의 한가운데 순위
@@ -1068,7 +1094,7 @@ function rankExtra(method, k, d, cnt){   // k = 회차 인덱스, cnt = 그 회�
 async function runRankBacktest(n, onProg, method='prob'){
   const D = draws.length, base = countsOf(draws), start = D - n;
   btRows = []; btStop = false;
-  const t0 = performance.now(); let tLast = t0;
+  const t0 = performance.now(); let tLast = t0; const parts = mxKeys();
   for (let k = D-1; k >= start && !btStop; k--){
     const d = draws[k];
     const f = base.freq.slice(), g = base.gaps.map(x=>x.slice());   // 해당 회차를 뺀 나머지로 학습
@@ -1077,7 +1103,8 @@ async function runRankBacktest(n, onProg, method='prob'){
     if (method === 'prob'){
       const m = modelFrom(cnt);
       btRows.push({no:k+1, rank: rankOf(m, scoreOf(m, d))});
-    } else btRows.push({no:k+1, rank: rankExtra(method, k, d, cnt)});
+    } else if (method === 'sel') btRows.push({no:k+1, ...rankSel(parts, k, d, cnt)});
+    else btRows.push({no:k+1, rank: rankExtra(method, k, d, cnt)});
     if (performance.now() - tLast > 120){ tLast = performance.now(); onProg(btRows.length, n, performance.now()-t0); await tick(); }
   }
   return btRows;
@@ -1176,9 +1203,12 @@ function runRec(){
 }
 
 $('bt').onclick = async () => {
+  const parts = mxKeys(), selName = '＋ 섞기 ' + parts.join('');
+  if (['sel','all'].includes($('btMethod').value) && parts.length < 2) return toast('섞을 파트를 두 개 이상 골라주세요');
+  BT_NAMES.sel = selName;
   const b = $('bt'); b.disabled = true; $('btStop').style.display = ''; $('btOut').innerHTML = '';
   const sel = +$('btn').value, method = $('btMethod').value;
-  const n = Math.min(sel || draws.length, draws.length - (['fft','mix','all'].includes(method) ? FFT_W : 50));   // 푸리에는 직전 256회가 있어야 함
+  const n = Math.min(sel || draws.length, draws.length - (['fft','mix','sel','all'].includes(method) ? FFT_W : 50));   // 푸리에는 직전 256회가 있어야 함
   const t0 = performance.now();
   if (method === 'all'){
     const keys = Object.keys(BT_NAMES), out = [];
@@ -1199,15 +1229,19 @@ $('bt').onclick = async () => {
   if (btRows.length >= 5){
     const st = btStats(btRows); renderBt(st, secs);
     if (method in recState) recState[method] = st;
-    if (BT_DESC[method]){ $('btOut').insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">${BT_NAMES[method]}</b> · ${BT_DESC[method]}</div>`); if (!(method in recState)) return; }   // ★ 종합은 ②의 기준 모델이 아님
+    if (BT_DESC[method]){ $('btOut').insertAdjacentHTML('afterbegin', `<div class="small" style="margin-bottom:8px"><b style="color:var(--ink)">${BT_NAMES[method]}</b> · ${BT_DESC[method]}</div>`); if (method === 'sel') renderSelHits(); if (!(method in recState)) return; }   // ★ 종합은 ②의 기준 모델이 아님
     const opts = recOptions(st);
     $('recModel').value = method; applyRecState(true);
     toast('백테스트 기준값을 번호 뽑기(②)에 반영했어요');
     $('btOut').insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:10px"><button class="p" data-act="poolgo" data-model="${method}" data-n="${opts[0].n}" style="background:#0ca678;border-color:#0ca678">중앙값 ${fmtN(opts[0].n)}위 이내에서 번호 뽑기</button></div>`);
   }
 };
+function renderSelHits(){   // 번호 뽑기의 '각각 상위 q% 안' 조건에 실제 당첨 조합이 들어간 횟수
+  const tr = [10,20,30].map((q,i) => `<tr><td>각각 상위 ${q}% 안</td><td>${btRows.reduce((a,x) => a+x.in[i], 0)}회</td><td>${btRows.reduce((a,x) => a+x.e[i], 0).toFixed(1)}회</td></tr>`).join('');
+  $('btOut').firstElementChild.insertAdjacentHTML('afterend', `<div class="small"><b style="color:var(--ink)">② 범위별로 당첨 조합이 들어간 횟수</b></div><table class="st" id="selHits" style="margin-bottom:12px"><tr class="small"><th>범위</th><th>실제</th><th>무작위 기대</th></tr>${tr}</table>`);
+}
 $('btStop').onclick = () => { btStop = true; };
-$('btMethod').onchange = () => { const t = BT_DESC[$('btMethod').value]; $('btDesc').innerHTML = t || ''; $('btDesc').style.display = t ? '' : 'none'; };
+$('btMethod').onchange = () => { $('btSelBox').style.display = ['sel','all'].includes($('btMethod').value) ? '' : 'none'; const t = BT_DESC[$('btMethod').value]; $('btDesc').innerHTML = t || ''; $('btDesc').style.display = t ? '' : 'none'; };
 function renderBtAll(out, n){
   const cut = 0.05/out.length, best = out.reduce((a,b) => b.st.mean < a.st.mean ? b : a), exp = n*0.1, B = best.st;
   const real = B.p < cut && B.z < 0;
