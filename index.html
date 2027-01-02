@@ -208,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v26</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v27</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -439,6 +439,11 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 <script src="data/draws.js"></script>
 <script src="data/pension720.js"></script>
 <script>
+// 지난번에 동행복권에서 직접 가져온 회차(아직 배포 데이터에 없는 것)를 이어 붙임. 배포 데이터가 따라오면 그쪽을 사용
+const LIVE_KEY = 'lotto.live.v1';
+const loadLive = () => { try { return JSON.parse(localStorage.getItem(LIVE_KEY)) || {}; } catch(e){ return {}; } };
+const appendRows = (rows, add) => { const before = rows.length; (add||[]).forEach(r => { if (r && r.no === rows.length+1) rows.push(r); }); return rows.slice(before); };
+{ const c = loadLive(); if (window.LOTTO_DRAWS) appendRows(window.LOTTO_DRAWS, c.l); if (window.PENSION_DRAWS) appendRows(window.PENSION_DRAWS, c.p); }
 const EMBED = (window.LOTTO_DRAWS||[]).map(x=>x.n);
 const N = 45;
 let draws = EMBED;           // [[n1..n6], ...] 회차순
@@ -872,8 +877,71 @@ function renderLatest(){
           `<div class="lmain">${balls(last,false)}</div>`;
   rows.slice(-5,-1).reverse().forEach(r => { h += `<div class="lrow"><span class="no">제${r.no}회<br>${(r.d||'').slice(5)}</span>${balls(r,true)}</div>`; });
   if (nextTxt) h += `<div class="small" style="margin-top:8px">${nextTxt}</div>`;
-  $('latestBody').innerHTML = h;
+  $('latestBody').innerHTML = h + '<div class="small" id="liveTxt" style="margin-top:8px"></div>';
+  showLive('l');
 }
+
+// ---------- 최신 당첨번호 직접 가져오기 (동행복권, 추첨이 지났는데 데이터에 없을 때만) ----------
+const LIVE = {
+  l: {name: '로또', rows: () => window.LOTTO_DRAWS || [], h: 20, m: 35, el: 'liveTxt', msg: '',
+    url: no => 'https://www.dhlottery.co.kr/lt645/selectPstLt645Info.do?srchLtEpsd=' + no,
+    parse: j => j.data.list.map(r => ({no: r.ltEpsd, n: [1,2,3,4,5,6].map(i => r[`tm${i}WnNo`]).sort((a,b) => a-b), b: r.bnsWnNo, d: liveDate(r.ltRflYmd)})),
+    ok: r => r.n.concat(r.b).every(x => Number.isInteger(x) && x >= 1 && x <= 45) && new Set(r.n.concat(r.b)).size === 7},
+  p: {name: '연금복권', rows: () => PD, h: 19, m: 5, el: 'pLiveTxt', msg: '',
+    url: no => 'https://www.dhlottery.co.kr/pt720/selectPstPt720WnList.do?srchPsltEpsd=' + (no + 400),   // 최신보다 큰 회차를 넘기면 최근 목록이 옴
+    parse: j => j.data.result.map(r => ({no: r.psltEpsd, d: liveDate(r.psltRflYmd), g: +r.wnBndNo, n: [...String(r.wnRnkVl)].map(Number), b: [...String(r.bnsRnkVl)].map(Number)})).sort((a,b) => a.no-b.no),
+    ok: r => r.g >= 1 && r.g <= 5 && r.n.length === 6 && r.b.length === 6 && r.n.concat(r.b).every(x => x >= 0 && x <= 9)}
+};
+function liveDate(v){ const t = String(v || ''); return /^\d{8}$/.test(t) ? `${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6)}` : ''; }
+function liveDue(k){   // 다음 회차의 추첨 시각(한국 시간)에서 지난 시간(ms). 아직이면 음수
+  const L = LIVE[k], rows = L.rows(), last = rows[rows.length-1]; if (!last || !last.d) return -1;
+  const [y,m,d] = last.d.split('-').map(Number);
+  return Date.now() - Date.UTC(y, m-1, d+7, L.h-9, L.m);
+}
+function showLive(k){
+  const L = LIVE[k], el = $(L.el); if (!el) return;
+  el.innerHTML = L.msg && liveDue(k) >= 0 ? `${L.msg} <button class="mini" data-live="${k}">다시 확인</button>` : '';
+}
+async function liveFetch(url){
+  for (let i=0;;i++){
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 10000);
+    try { const r = await fetch(url, {credentials: 'omit', cache: 'no-store', signal: ac.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
+    catch(e){ if (i >= 2) throw e; await new Promise(f => setTimeout(f, 1500*(i+1))); }
+    finally { clearTimeout(t); }
+  }
+}
+async function checkLive(k){
+  const L = LIVE[k]; clearTimeout(L.timer);
+  if (L.busy || liveDue(k) < 0) return;
+  if ($('bt').disabled){ L.timer = setTimeout(() => checkLive(k), 5000); return; }   // 백테스트 계산 중에는 데이터를 바꾸지 않음
+  L.busy = true; const rows = L.rows(), got = [];
+  L.msg = `제${rows.length+1}회 당첨번호를 확인하고 있어요…`; showLive(k);
+  try {
+    while (liveDue(k) >= 0 && got.length < 60){
+      const no = rows.length + 1, j = await liveFetch(L.url(no));
+      while ($('bt').disabled) await new Promise(f => setTimeout(f, 1000));
+      const add = []; for (const r of L.parse(j)) if (r.no === no + add.length){ if (!L.ok(r) || !(r.d > rows[rows.length-1].d)) break; add.push(r); }
+      if (!add.length) break;
+      got.push(...appendRows(rows, add));
+    }
+    L.msg = `제${rows.length+1}회는 아직 발표 전이에요.`;
+  } catch(e){ L.msg = `제${rows.length+1}회 당첨번호를 가져오지 못했어요.`; }
+  L.busy = false;
+  if (got.length){
+    const c = loadLive(); c[k] = (c[k] || []).filter(r => r.no < got[0].no).concat(got).slice(-60);
+    try { localStorage.setItem(LIVE_KEY, JSON.stringify(c)); } catch(e){}
+    if (k === 'l'){ draws = rows.map(x => x.n); lastNo = rows.length; updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved(); if ($('pop').classList.contains('on')) renderHeat(); }
+    else { renderPension(); renderPSaved(); }
+    toast(`${L.name} 제${rows.length}회 당첨번호를 가져왔어요`);
+  }
+  showLive(k);
+  const due = liveDue(k);   // 추첨 직후 3시간 동안만 2분마다 다시 확인, 그 뒤로는 앱을 열 때만
+  if (due >= 0 && due < 3*3600e3) L.timer = setTimeout(() => { if (document.visibilityState === 'visible') checkLive(k); }, 120000);
+}
+const checkLiveAll = () => { checkLive('l'); checkLive('p'); };
+document.addEventListener('click', e => { const b = e.target.closest('[data-live]'); if (b) checkLive(b.dataset.live); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkLiveAll(); });
+window.addEventListener('pageshow', e => { if (e.persisted) checkLiveAll(); });
 
 // ---------- 순위 백테스트 ----------
 const TOTAL = 8145060;   // C(45,6)
@@ -1216,7 +1284,8 @@ function renderPension(){
   const line = r => `<span class="pbal g">${r.g}조</span>` + r.n.map(x => `<span class="pbal">${x}</span>`).join('');
   $('pLatest').innerHTML = `<div class="small"><b style="color:var(--ink);font-size:15px">제${last.no}회</b> · ${last.d}</div><div style="margin:8px 0">${line(last)}</div>` +
     `<div class="small">보너스(각 조 공통) <b style="color:var(--ink);letter-spacing:2px">${last.b.join('')}</b></div>` +
-    PD.slice(-5,-1).reverse().map(r => `<div class="lrow"><span class="no">제${r.no}회<br>${r.d.slice(5)}</span><span><b>${r.g}조</b> <span style="letter-spacing:2px;font-weight:700">${r.n.join('')}</span></span></div>`).join('');
+    PD.slice(-5,-1).reverse().map(r => `<div class="lrow"><span class="no">제${r.no}회<br>${r.d.slice(5)}</span><span><b>${r.g}조</b> <span style="letter-spacing:2px;font-weight:700">${r.n.join('')}</span></span></div>`).join('') + '<div class="small" id="pLiveTxt" style="margin-top:8px"></div>';
+  showLive('p');
   const c = pCounts(PD), T = c.T, expG = T/5, expD = T/10;
   const mx = Math.max(...c.g.slice(1), expG);
   $('pGroup').innerHTML = '<div class="gwrap" style="position:relative">' + [1,2,3,4,5].map(k => `<div class="pgrp"><span style="width:28px;text-align:right;color:var(--mute)">${k}조</span><span style="flex:1;position:relative;height:14px"><span class="b" style="display:block;background:#f59f00;height:14px;border-radius:3px;width:${c.g[k]/mx*90}%"></span><span style="position:absolute;top:-3px;bottom:-3px;left:${expG/mx*90}%;border-left:2px dashed #f03e46"></span></span><span class="small" style="width:70px">${c.g[k]}회 (${(c.g[k]/T*100).toFixed(1)}%)</span></div>`).join('') + '</div>';
@@ -1498,7 +1567,7 @@ $('popClose').onclick = closePop;
 $('pop').addEventListener('click', e => { if (e.target === $('pop')) closePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 
-applyTheme(); renderPension(); renderPSaved(); showTab((()=>{try{return localStorage.getItem('lotto.tab')}catch(_){return null}})()==='pension'?'pension':'lotto'); updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved();
+applyTheme(); renderPension(); renderPSaved(); showTab((()=>{try{return localStorage.getItem('lotto.tab')}catch(_){return null}})()==='pension'?'pension':'lotto'); updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved(); checkLiveAll();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 // 맨 위로 버튼: 스크롤을 내리면 나타나고, 누르면 부드럽게 맨 위로
