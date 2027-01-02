@@ -208,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v32</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v33</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -293,6 +293,19 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
       <button class="p" id="popGo" style="background:#c2255c;border-color:#c2255c">5세트 뽑기</button>
     </div>
   </div>
+  <div class="meth">
+    <div class="mt"><b>⑥ 덜 나눔 번호로 소수 조합</b><span class="small"> 남들이 가장 덜 고르는 번호만 먼저 골라 두고, 그 안에서 소수 개수를 맞춰 세트를 만들어요.</span></div>
+    <div class="row">
+      <label class="small">쓸 번호
+        <select id="upN"><option value="15">인기 없는 15개</option><option value="18" selected>인기 없는 18개</option><option value="22">인기 없는 22개</option></select>
+      </label>
+      <label class="small">소수 개수
+        <select id="upK"><option value="auto" selected>실제 확률대로</option><option value="0">0개</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option></select>
+      </label>
+      <button class="p" id="upGo" style="background:#e8590c;border-color:#e8590c">5세트 뽑기</button>
+    </div>
+    <div id="upPool" style="margin-top:8px"></div>
+  </div>
   <div id="out" style="margin-top:10px"></div>
   <div class="row" style="margin-top:10px"><button id="savedOpen" style="width:100%">저장한 번호 보기 (<span id="savedCnt">0</span>)</button></div>
 </div>
@@ -354,7 +367,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
   <div class="small" style="margin-bottom:8px">회차 하나를 뺀 <b>나머지 모든 당첨번호</b>로 번호·차이값 확률 모델을 만들고, 가능한 8,145,060개 조합을 점수순으로 줄 세웠을 때 <b>빼놓은 실제 당첨 조합이 몇 번째</b>에 오는지 기록해요. 무작위라면 평균 약 4,072,530번째(상위 50%)예요.</div>
   <div class="row" style="margin-bottom:8px">
     <label class="small">검증할 방식
-      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ② 상위 N개)</option><option value="prime">소수 개수 (③)</option><option value="fft">복소수·푸리에 (④)</option><option value="pop">덜 나눠 갖는 번호 (⑤)</option><option value="mix">종합 (★)</option><option value="sel">파트 섞어 뽑기 (＋)</option><option value="all">전체 비교</option></select>
+      <select id="btMethod"><option value="prob" selected>확률 모델 (① 확률 · ② 상위 N개)</option><option value="prime">소수 개수 (③)</option><option value="fft">복소수·푸리에 (④)</option><option value="pop">덜 나눠 갖는 번호 (⑤)</option><option value="up">덜 나눔 번호로 소수 조합 (⑥)</option><option value="mix">종합 (★)</option><option value="sel">파트 섞어 뽑기 (＋)</option><option value="all">전체 비교</option></select>
     </label>
   </div>
   <div class="small" id="btDesc" style="margin-bottom:8px;display:none"></div>
@@ -868,6 +881,30 @@ $('popGo').onclick = () => {
   const q = +$('popQ').value;
   render(popSets(q, +$('ov').value), `남들이 덜 고르는 조합 하위 ${q*100}% 안에서 무작위로 뽑았어요. 과거 검증에서 이런 번호가 당첨된 회차는 1등 당첨자가 예상보다 약 9% 적었어요. <b>당첨 확률은 어떤 조합이나 똑같고</b>, 당첨됐을 때 덜 나눠 가질 가능성만 커져요.`, r => `⑤ 덜 나눠 갖는 번호 (인기 하위 ${r.pct}%)`);
 };
+// ⑥ 덜 나눔 번호로 소수 조합: 인기도가 낮은 번호 n개 → 그 안의 소수에서 k개, 나머지에서 6-k개
+const upNums = n => Array.from({length:45}, (_,i) => i+1).sort((a,b) => POP[a]-POP[b] || a-b).slice(0, n).sort((a,b) => a-b);
+function upSets(n, kSel, maxOv){
+  const pool = upNums(n), PR = pool.filter(isPrime), NP = pool.filter(x => !isPrime(x));
+  const w = PHYP.map((h,k) => k <= PR.length && 6-k <= NP.length ? h : 0), tot = w.reduce((a,b) => a+b, 0);   // 실제 확률(초기하분포), 이 번호들로 만들 수 있는 개수만
+  const drawK = () => { let r = Math.random()*tot, k = 0; while (k < 6 && (r > w[k] || !w[k])){ r -= w[k]; k++; } return k; };
+  const take = (arr, c) => { const a = arr.slice(), o = []; for (let i=0;i<c;i++) o.push(a.splice(Math.floor(Math.random()*a.length), 1)[0]); return o; };
+  const res = []; let guard = 0;
+  while (res.length < 5 && guard++ < 20000){
+    const k = kSel === 'auto' ? drawK() : +kSel, c = take(PR, k).concat(take(NP, 6-k)).sort((a,b) => a-b);
+    if (plainShape(c) || !res.every(r => r.c.filter(x => c.includes(x)).length <= maxOv)) continue;
+    res.push({c, s: 0, k});
+  }
+  return res;
+}
+function drawUpPool(){
+  const pool = upNums(+$('upN').value), line = (t, a) => `<div style="margin-top:6px"><span class="small">${t} ${a.length}개</span><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:3px">${ballsHtml(a)}</div></div>`;
+  $('upPool').innerHTML = line('소수', pool.filter(isPrime)) + line('소수 아닌 수', pool.filter(x => !isPrime(x)));
+}
+$('upN').onchange = drawUpPool;
+$('upGo').onclick = () => {
+  const n = +$('upN').value, k = $('upK').value, sets = upSets(n, k, +$('ov').value);
+  render(sets, `인기 없는 번호 ${n}개 안에서만 뽑았어요. 소수 개수: ${sets.map((r,i) => 'ABCDE'[i]+' '+r.k+'개').join(' · ')}.` + (sets.length < 5 ? ` ⚠️ 겹침 제한 때문에 ${sets.length}세트만 나왔어요.` : '') + ' 당첨 확률은 어떤 조합이나 똑같고, 당첨됐을 때 덜 나눠 가질 가능성만 커져요.', r => `⑥ 덜 나눔 소수 조합 (번호 ${n}개 · 소수 ${r.k}개)`);
+};
 // 파트 섞어 뽑기: 무작위 조합 중 고른 파트 점수가 '모두' 상위 q% 안인 것만 채택
 // 상위 % = 무작위 조합 2만 개 중 그보다 점수가 높은 비율. ③은 소수 2개가 가장 흔해서 30% 이하에서는 항상 소수 2개
 function mixSets(keys, q, maxOv){
@@ -1018,14 +1055,15 @@ let btRows = [], btStop = false;
 const tick = () => new Promise(r => setTimeout(r));
 
 // ---------- 순위 백테스트용 추가 모델 (③ 소수 · ④ 푸리에 · ★ 종합) ----------
-const BT_NAMES = {prob:'① 확률 (② 포함)', prime:'③ 소수 개수', fft:'④ 푸리에', pop:'⑤ 덜 나눔', mix:'★ 종합', sel:'＋ 파트 섞기'};
+const BT_NAMES = {prob:'① 확률 (② 포함)', prime:'③ 소수 개수', fft:'④ 푸리에', pop:'⑤ 덜 나눔', up:'⑥ 덜 나눔+소수', mix:'★ 종합', sel:'＋ 파트 섞기'};
 const BT_DESC = {
   prime: '소수 개수가 흔한 순서(2→1→3→0→4→5→6개)로 줄 세우고, 개수가 같으면 ① 확률 점수가 높은 순으로 세워요.',
   fft: '그 회차 <b>직전 256회</b>만으로 번호별 푸리에 점수를 구하고, 6개 점수의 합이 큰 순으로 세워요. 앞쪽 256회차는 검증할 수 없어요.',
   pop: '남들이 덜 고르는 조합 순으로 세워요. ⑤는 당첨 번호를 맞히려는 방식이 아니라서 <b>평균 위치는 50% 근처가 정상</b>이에요. 효과는 당첨됐을 때 나눠 갖는 사람 수에 있어요(과거 검증에서 1등 당첨자가 예상보다 약 9% 적었어요).',
+  up: '인기 없는 번호(번호 뽑기 ⑥에서 고른 개수)가 <b>많이 든 조합부터</b>, 그다음 소수 개수가 흔한 순서(2→1→3→0→4→5→6개)로 세워요. ⑤처럼 <b>50% 근처가 정상</b>이에요.',
   mix: '①·③·④·⑤ 점수를 흩어진 정도(표준편차)로 나눠 <b>같은 비중으로 합친</b> 점수예요. 번호 뽑기의 ★(파트별 1세트씩)와 달리, 순위를 하나로 매기려고 합친 것이에요.',
   sel: '고른 파트 중 <b>순위가 가장 나쁜 파트</b>를 기준으로 줄 세워요. 그래서 앞쪽일수록 고른 파트 모두에서 점수가 좋은 조합이에요(번호 뽑기의 ＋와 같은 규칙). 무작위 조합 2만 개와 비교한 근삿값이에요.',
-  all: '여섯 방식을 같은 회차로 차례로 검증해서 표로 비교해요.'
+  all: '일곱 방식을 같은 회차로 차례로 검증해서 표로 비교해요.'
 };
 const PCNT = Array.from({length:46}, (_,n) => isPrime(n) ? 1 : 0);
 const PHYP = Array.from({length:7}, (_,k) => comb2(14,k)*comb2(31,6-k)/comb2(45,6));
@@ -1080,10 +1118,16 @@ function rankSel(keys, k, d, cnt){
   for (const x of worst){ if (x < w) lt++; else if (x === w) eq++; if (x <= .1) e[0]++; if (x <= .2) e[1]++; if (x <= .3) e[2]++; }
   return {rank: Math.max(1, Math.round((lt+eq/2)/M*TOTAL)), in: [.1,.2,.3].map(q => w <= q ? 1 : 0), e: e.map(x => x/M)};
 }
+const upRank = {};
 function rankExtra(method, k, d, cnt){   // k = 회차 인덱스, cnt = 그 회차를 뺀 집계
   let m, pt = PT0;
   if (method === 'pop'){   // 인기도는 정수라 동점이 많음 → 동점 묶음의 한가운데 순위
     return popRank(d);
+  }
+  if (method === 'up'){   // 순위가 (인기 없는 번호 수, 소수 수)로만 정해져서 같은 경우는 한 번만 계산, 동점은 한가운데
+    const n = +$('upN').value, pool = upNums(n), key = [n, d.filter(x => pool.includes(x)).length, d.filter(isPrime).length].join();
+    if (!upRank[key]){ m = {lnum: Float64Array.from({length:47}, (_,x) => x >= 1 && x <= 45 && !pool.includes(x) ? -10000 : 0), lgap: GAP0}; const S = scoreP(m, P_ORDER, d); upRank[key] = Math.round((rankP(m, P_ORDER, S) + rankP(m, P_ORDER, S-0.5) - 1)/2); }
+    return upRank[key];
   }
   if (method === 'prime'){ m = modelFrom(cnt); pt = P_ORDER; }
   else if (method === 'fft') m = fftModel(k);
@@ -1254,7 +1298,7 @@ function renderBtAll(out, n){
     <dl><dt>평균 위치</dt><dd>줄의 어디쯤 있었나. <b>작을수록 좋아요</b> (무작위 50%)</dd>
     <dt>상위 10%</dt><dd>앞쪽 10% 안에 든 횟수. <b>많을수록 좋아요</b> (무작위 약 ${exp % 1 ? exp.toFixed(1) : exp}회)</dd>
     <dt>z</dt><dd>무작위에서 벗어난 정도. <b>음수로 클수록 좋아요</b> (보통 ±2 안쪽)</dd>
-    <dt>p</dt><dd>우연히 이만큼 벗어날 확률. <b>${cut.toFixed(3)}보다 작아야</b> 의미 있게 봐요${out.length>1?` (${out.length}개를 한꺼번에 비교해서 기준이 엄격해요)`:''}</dd></dl>${out.some(o => o.k==='pop') ? '<div class="small" style="margin-top:8px">⑤는 번호를 맞히는 방식이 아니라 <b>당첨됐을 때 덜 나눠 갖는</b> 방식이라, 이 표에서는 50% 근처가 정상이에요.</div>' : ''}</div>`;
+    <dt>p</dt><dd>우연히 이만큼 벗어날 확률. <b>${cut.toFixed(3)}보다 작아야</b> 의미 있게 봐요${out.length>1?` (${out.length}개를 한꺼번에 비교해서 기준이 엄격해요)`:''}</dd></dl>${out.some(o => o.k==='pop') ? '<div class="small" style="margin-top:8px">⑤와 ⑥은 번호를 맞히는 방식이 아니라 <b>당첨됐을 때 덜 나눠 갖는</b> 방식이라, 이 표에서는 50% 근처가 정상이에요.</div>' : ''}</div>`;
 }
 $('recAgain').onclick = runRec;
 function applyRecState(setNum){   // 선택한 모델의 백테스트 기준값을 ②에 채움
@@ -1483,11 +1527,11 @@ const fixTag = t => t.replace(/[①-⑥] (?=상위 N개|(확률|부족한 차이
 // 추첨이 끝난 회차는 한 번만 집계해 따로 보관 → 나중에 저장 번호를 지우거나 300세트가 넘어가도 성적은 남음
 // {회차: {파트: {k:[일치 0~6개별 세트 수], v: 무작위일 때 총 일치 수의 분산}}}
 const SCORE_KEY = 'lotto.score.v1', HIT_EXP = 0.8, R5_EXP = 194130/8145060;   // 세트당 기대 일치 6×6/45, 3개 이상 일치 확률
-const SCORE_PARTS = {'①':'① 확률','②':'② 상위 N개','③':'③ 소수 개수','④':'④ 푸리에','⑤':'⑤ 덜 나눔','★':'★ 종합 전체','★①':'★① 확률','★②':'★② 상위 N개','★③':'★③ 소수 개수','★④':'★④ 푸리에','★⑤':'★⑤ 덜 나눔','★-':'★ 부족한 차이','섞':'＋ 파트 섞기','-':'부족한 차이','?':'파트 기록 없음'};
+const SCORE_PARTS = {'①':'① 확률','②':'② 상위 N개','③':'③ 소수 개수','④':'④ 푸리에','⑤':'⑤ 덜 나눔','⑥':'⑥ 덜 나눔+소수','★':'★ 종합 전체','★①':'★① 확률','★②':'★② 상위 N개','★③':'★③ 소수 개수','★④':'★④ 푸리에','★⑤':'★⑤ 덜 나눔','★-':'★ 부족한 차이','섞':'＋ 파트 섞기','-':'부족한 차이','?':'파트 기록 없음'};
 const loadScore = () => { try { return JSON.parse(localStorage.getItem(SCORE_KEY)) || {}; } catch(e){ return {}; } };
 // ★ 종합 세트는 전체(★)와 안에 든 파트(★①~★⑤) 양쪽에 집계
 const subOf = tag => { const q = fixTag(tag || '').split('★ 종합 · ')[1]; return q ? '★' + partOf(q) : ''; };
-const partOf = tag => { if (!tag) return '?'; const t = fixTag(tag); return '①②③④⑤★'.includes(t[0]) ? t[0] : t.startsWith('파트 섞기') ? '섞' : t.startsWith('부족한 차이') ? '-' : '?'; };
+const partOf = tag => { if (!tag) return '?'; const t = fixTag(tag); return '①②③④⑤⑥★'.includes(t[0]) ? t[0] : t.startsWith('파트 섞기') ? '섞' : t.startsWith('부족한 차이') ? '-' : '?'; };
 function settleScore(){
   const sc = loadScore(), rows = window.LOTTO_DRAWS || [], g = {}; let ch = false;
   loadSaved().forEach(x => { const w = rows[x.no-1]; if (w && w.no === x.no){ const q = g[x.no] = g[x.no] || {}; [partOf(x.tag), subOf(x.tag)].filter(Boolean).forEach(k => (q[k] = q[k] || []).push(x.c)); } });
@@ -1689,7 +1733,7 @@ $('popClose').onclick = closePop;
 $('pop').addEventListener('click', e => { if (e.target === $('pop')) closePop(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
 
-applyTheme(); renderPension(); renderPSaved(); showTab((()=>{try{return localStorage.getItem('lotto.tab')}catch(_){return null}})()==='pension'?'pension':'lotto'); updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved(); checkLiveAll();
+applyTheme(); renderPension(); renderPSaved(); showTab((()=>{try{return localStorage.getItem('lotto.tab')}catch(_){return null}})()==='pension'?'pension':'lotto'); updateMeta(); refresh(); renderMap(); renderLatest(); renderSaved(); drawUpPool(); checkLiveAll();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
 // 맨 위로 버튼: 스크롤을 내리면 나타나고, 누르면 부드럽게 맨 위로
