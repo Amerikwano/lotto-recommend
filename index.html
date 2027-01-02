@@ -54,7 +54,7 @@ button.p:disabled{opacity:.5}
 .btguide{margin-top:12px}
 .btguide dl{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;margin:0;font-size:12px;color:var(--mute)}
 .btguide dt{font-weight:700;color:var(--ink)} .btguide dd{margin:0}
-#out{scroll-margin-top:12px}
+#out,#pOut{scroll-margin-top:calc(var(--hdr,106px) + 10px)}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 12px}
 .hdr{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--bg);padding:env(safe-area-inset-top) 0 0;}
 .hdr-in{max-width:760px;margin:0 auto;padding:10px 16px 0}
@@ -208,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v30</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v31</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -232,6 +232,16 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
     <div class="mt"><b>★ 종합 5세트</b><span class="small"> ①~⑤를 하나씩, 각 파트에서 점수가 가장 좋은 조합 1세트씩 모아서</span></div>
     <div class="row">
       <button class="p" id="comboGo" style="width:100%">파트별 최고 5세트</button>
+    </div>
+  </div>
+  <div class="meth" style="border-color:var(--acc)">
+    <div class="mt"><b>＋ 파트 섞어 뽑기</b><span class="small"> 고른 파트의 조건을 <b>한 세트가 모두 만족하는</b> 번호로. 두 개 이상 골라주세요.</span></div>
+    <div class="seg" id="mxSeg" style="margin:4px 0 8px"><button data-k="①" class="on">① 확률</button><button data-k="③">③ 소수</button><button data-k="④">④ 푸리에</button><button data-k="⑤" class="on">⑤ 덜 나눔</button></div>
+    <div class="row">
+      <label class="small">② 범위
+        <select id="mxQ"><option value="10">각각 상위 10% 안</option><option value="20" selected>각각 상위 20% 안</option><option value="30">각각 상위 30% 안</option></select>
+      </label>
+      <button class="p" id="mxGo">섞어서 5세트 뽑기</button>
     </div>
   </div>
   <div class="meth">
@@ -857,6 +867,35 @@ $('popGo').onclick = () => {
   const q = +$('popQ').value;
   render(popSets(q, +$('ov').value), `남들이 덜 고르는 조합 하위 ${q*100}% 안에서 무작위로 뽑았어요. 과거 검증에서 이런 번호가 당첨된 회차는 1등 당첨자가 예상보다 약 9% 적었어요. <b>당첨 확률은 어떤 조합이나 똑같고</b>, 당첨됐을 때 덜 나눠 가질 가능성만 커져요.`, r => `⑤ 덜 나눠 갖는 번호 (인기 하위 ${r.pct}%)`);
 };
+// 파트 섞어 뽑기: 무작위 조합 중 고른 파트 점수가 '모두' 상위 q% 안인 것만 채택
+// 상위 % = 무작위 조합 2만 개 중 그보다 점수가 높은 비율. ③은 소수 2개가 가장 흔해서 30% 이하에서는 항상 소수 2개
+function mixSets(keys, q, maxOv){
+  const ref = Array.from({length:20000}, rand6);
+  const P = keys.map(k => {
+    const m = k === '①' ? buildModel(currentDraws()) : k === '④' ? fftModel(draws.length) : k === '⑤' ? popModel() : {lnum: GAP0[0], lgap: GAP0};
+    const pt = k === '③' ? P_LOG : PT0, f = c => scoreP(m, pt, c), v = Float64Array.from(ref, f).sort();
+    const top = x => { let lo = 0, hi = v.length; while (lo < hi){ const i = (lo+hi)>>1; if (v[i] <= x+1e-9) lo = i+1; else hi = i; } return (v.length-lo)/v.length*100; };
+    return {k, f, top, cut: v[v.length-1-Math.floor(v.length*q/100)]};
+  });
+  const res = []; let guard = 0;
+  while (res.length < 5 && guard++ < 1000000){
+    const c = rand6();
+    if (!P.every(x => x.f(c) >= x.cut-1e-9)) continue;
+    if (keys.includes('⑤') && plainShape(c)) continue;
+    if (!res.every(r => r.c.filter(x => c.includes(x)).length <= maxOv)) continue;
+    res.push({c, s: 0, pct: P.map(x => x.k === '③' ? `③ 소수 ${c.filter(isPrime).length}개` : `${x.k} 상위 ${Math.max(1, Math.ceil(x.top(c)))}%`).join(' · ')});
+  }
+  return res;
+}
+document.querySelectorAll('#mxSeg button').forEach(b => b.onclick = () => b.classList.toggle('on'));
+$('mxGo').onclick = () => {
+  const keys = [...document.querySelectorAll('#mxSeg button.on')].map(b => b.dataset.k), q = +$('mxQ').value;
+  if (keys.length < 2) return toast('파트를 두 개 이상 골라주세요');
+  if (keys.includes('④') && draws.length < FFT_W) return toast('데이터가 부족해요');
+  const sets = mixSets(keys, q, +$('ov').value);
+  if (!sets.length) return toast('조건을 모두 만족하는 번호가 없어요. 범위를 넓혀보세요');
+  render(sets, sets.map((r,i) => `${'ABCDE'[i]}: ${r.pct}`).join('<br>') + `<br>${keys.join('·')} 조건을 모두 만족하는 번호 중에서 무작위로 뽑았어요.` + (sets.length < 5 ? ` ⚠️ 조건에 맞는 번호가 적어 ${sets.length}세트만 나왔어요.` : '') + ' 여러 조건을 섞어도 당첨 확률은 어떤 조합이나 똑같아요.', `파트 섞기 ${keys.join('+')} (각 상위 ${q}%)`);
+};
 $('rnd').onclick = () => {
   const m = buildModel(currentDraws());
   render(sampleSets(m, +$('ov').value), '번호·차이값 확률로 가중 추첨한 결과 (누를 때마다 바뀜)', '① 확률 가중 랜덤');
@@ -1357,7 +1396,7 @@ const closePSaved = () => { $('savedPop720').classList.remove('on'); document.bo
 $('pSavedClose').onclick = closePSaved;
 $('savedPop720').addEventListener('click', e => { if (e.target === $('savedPop720')) closePSaved(); });
 
-function fixHdr(){ const h=document.querySelector('.hdr'), sp=$('hdrSp'); if(h&&sp) sp.style.height=h.offsetHeight+'px'; }
+function fixHdr(){ const h=document.querySelector('.hdr'), sp=$('hdrSp'); if(h&&sp){ sp.style.height=h.offsetHeight+'px'; document.documentElement.style.setProperty('--hdr', h.offsetHeight+'px'); } }
 window.addEventListener('resize',fixHdr); window.addEventListener("load",fixHdr); fixHdr();
 
 // 다른 앱을 갔다가 돌아올 때(특히 iOS 홈 화면 앱) 스크롤이 멈추는 문제 대비: 잠금·레이아웃을 다시 정리
@@ -1410,11 +1449,11 @@ const fixTag = t => t.replace(/[①-⑥] (?=상위 N개|(확률|부족한 차이
 // 추첨이 끝난 회차는 한 번만 집계해 따로 보관 → 나중에 저장 번호를 지우거나 300세트가 넘어가도 성적은 남음
 // {회차: {파트: {k:[일치 0~6개별 세트 수], v: 무작위일 때 총 일치 수의 분산}}}
 const SCORE_KEY = 'lotto.score.v1', HIT_EXP = 0.8, R5_EXP = 194130/8145060;   // 세트당 기대 일치 6×6/45, 3개 이상 일치 확률
-const SCORE_PARTS = {'①':'① 확률','②':'② 상위 N개','③':'③ 소수 개수','④':'④ 푸리에','⑤':'⑤ 덜 나눔','★':'★ 종합 전체','★①':'★① 확률','★②':'★② 상위 N개','★③':'★③ 소수 개수','★④':'★④ 푸리에','★⑤':'★⑤ 덜 나눔','★-':'★ 부족한 차이','-':'부족한 차이','?':'파트 기록 없음'};
+const SCORE_PARTS = {'①':'① 확률','②':'② 상위 N개','③':'③ 소수 개수','④':'④ 푸리에','⑤':'⑤ 덜 나눔','★':'★ 종합 전체','★①':'★① 확률','★②':'★② 상위 N개','★③':'★③ 소수 개수','★④':'★④ 푸리에','★⑤':'★⑤ 덜 나눔','★-':'★ 부족한 차이','섞':'＋ 파트 섞기','-':'부족한 차이','?':'파트 기록 없음'};
 const loadScore = () => { try { return JSON.parse(localStorage.getItem(SCORE_KEY)) || {}; } catch(e){ return {}; } };
 // ★ 종합 세트는 전체(★)와 안에 든 파트(★①~★⑤) 양쪽에 집계
 const subOf = tag => { const q = fixTag(tag || '').split('★ 종합 · ')[1]; return q ? '★' + partOf(q) : ''; };
-const partOf = tag => { if (!tag) return '?'; const t = fixTag(tag); return '①②③④⑤★'.includes(t[0]) ? t[0] : t.startsWith('부족한 차이') ? '-' : '?'; };
+const partOf = tag => { if (!tag) return '?'; const t = fixTag(tag); return '①②③④⑤★'.includes(t[0]) ? t[0] : t.startsWith('파트 섞기') ? '섞' : t.startsWith('부족한 차이') ? '-' : '?'; };
 function settleScore(){
   const sc = loadScore(), rows = window.LOTTO_DRAWS || [], g = {}; let ch = false;
   loadSaved().forEach(x => { const w = rows[x.no-1]; if (w && w.no === x.no){ const q = g[x.no] = g[x.no] || {}; [partOf(x.tag), subOf(x.tag)].filter(Boolean).forEach(k => (q[k] = q[k] || []).push(x.c)); } });
