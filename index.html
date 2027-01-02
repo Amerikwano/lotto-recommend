@@ -208,7 +208,7 @@ html[data-theme=dark] #toTop{background:#e8ebf2;color:#0f1218}
 </div>
 <main>
 <div id="hdrSp"></div>
-<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v27</span></h1>
+<div class="hdr"><div class="hdr-in"><h1>Leafy Lucky <span style="font-size:10px;font-weight:400;color:var(--mute);margin-left:auto">v28</span></h1>
 <div class="tabs" id="tabs"><button data-t="lotto" class="on">로또 6/45</button><button data-t="pension">연금복권 720+</button></div></div></div>
 <div id="tabLotto">
 <div class="sub" id="meta"></div>
@@ -1417,7 +1417,7 @@ function renderSaved(){
     const body = items.map(x => {
       let res = '';
       if (win){ const j = judge(x.c, win); checked++; if (j.rank) wins++; res = `<span class="res${j.rank?' win':''}">${j.rank ? j.rank+' ('+j.m+'개'+(j.bonus&&j.m===5?'+보너스':'')+')' : j.m+'개 일치'}</span>`; }
-      const balls = x.c.map(n => `<span class="ball ${win ? (win.n.includes(n) ? 'hit' : (win.b===n ? '' : 'miss')) : ''}" style="background:${color(n)}">${n}</span>`).join('');
+      const balls = x.c.map(n => `<span class="ball ${win ? (win.n.includes(n) ? 'hit' : (win.b===n && judge(x.c, win).m===5 ? 'bonus' : 'miss')) : ''}" style="background:${color(n)}">${n}</span>`).join('');
       const t = new Date(x.at), pad = n => String(n).padStart(2,'0');
       return `<div class="srow"><span class="tg"${x.tag?'':' style="color:var(--mute);font-weight:400"'}>${x.tag ? fixTag(x.tag) : '파트 기록 없음 (이전 저장)'}</span>${balls}${res}<div class="foot"><span class="small">저장 ${pad(t.getMonth()+1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}</span><span class="btns"><button class="mini" data-act="scopy" data-id="${x.id}">복사</button><button class="mini" data-act="sdel" data-id="${x.id}">삭제</button></span></div></div>`;
     }).join('');
